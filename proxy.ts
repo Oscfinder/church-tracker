@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isDemoMode, supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { isDemoMode, missingEnv, supabaseAnonKey, supabaseUrl } from "@/lib/env";
 import { DEMO_COOKIE, verifyDemoSession } from "@/lib/demo-session";
 
 // Proxy (the renamed middleware): a quick, optimistic gate. Anyone without a session is sent to /login before a page renders.
@@ -9,6 +9,10 @@ import { DEMO_COOKIE, verifyDemoSession } from "@/lib/demo-session";
 const PUBLIC = ["/login", "/forgot-password", "/reset-password"];
 
 export async function proxy(request: NextRequest) {
+  // A half-configured server must not limp on (or fall back to anything fake): say exactly what is missing.
+  if (missingEnv.length) {
+    return new NextResponse(`Church Growth Tracker is not configured. Set these environment variables and redeploy: ${missingEnv.join(", ")}`, { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC.includes(pathname);
   const toLogin = () => NextResponse.redirect(new URL("/login", request.url));

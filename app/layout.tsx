@@ -3,7 +3,6 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Nav } from "@/components/nav";
-import { isDemo } from "@/lib/db";
 import { ROLE_LABEL, getCurrentUser, getScope, isFullAccess } from "@/lib/auth";
 import { loadModel } from "@/lib/db";
 import { openItems } from "@/lib/missed-service";
@@ -37,11 +36,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-full md:flex">
         {user && scope && <Nav user={{ name: user.name, roleLabel: ROLE_LABEL[user.role], full: isFullAccess(user.role), canCheckIn: scope.canTakeAttendance, canFollowUp: scope.canFollowUp, locked: user.mustChangePassword, overdue }} />}
         <div className="min-w-0 flex-1">
-          {isDemo && (
-            <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-900">
-              Demo mode: showing sample data held in memory. Add your Supabase keys in <code>.env.local</code> to use the real database.
-            </div>
-          )}
           <main className={`mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8 ${showBar ? "pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8" : ""}`}>{children}</main>
         </div>
       </body>

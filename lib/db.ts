@@ -2,15 +2,13 @@ import "server-only";
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminDb } from "./supabase-server";
+import { isDemoMode } from "./env";
 import { buildModel } from "./compute";
 import { todayISO } from "./dates";
 import type { Snapshot, TableName } from "./types";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-/** True when Supabase env vars are missing: the app runs on in-memory demo data. */
-export const isDemo = !(url && key);
+/** Always false on this branch (no demo mode). See lib/env.ts. */
+export const isDemo = isDemoMode;
 
 /**
  * The data client. Every table is locked to the public (anon) key, so the server reads and writes with the service role key

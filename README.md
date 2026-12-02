@@ -10,30 +10,32 @@ first-timer integration flow (Pastoral Care → Virtual Cell + Homogeneous Group
   Fellowships (Singles/Married + Men/Women). Each touchpoint logs calls/SMS/visits and is marked **Integrated**.
 - **Virtual cells hold 5 people** and record the department a newcomer wants to join.
 
-## Run it
+## Run it locally
 ```bash
 npm install
+cp .env.example .env.local   # fill in the values (see Deploy below)
 npm run dev
 ```
-With no Supabase keys it runs in **demo mode** with sample data held in memory (resets on restart).
+This branch (`main`) always uses your real Supabase project: there is no demo mode, and the app answers "not configured" until the required environment variables are set. The `demo` branch keeps the sample-data demo for presentations.
 
-## Connect Supabase
-1. Create a project at supabase.com.
-2. SQL editor: run `supabase/schema.sql`, then (optional sample data) `supabase/seed.sql`.
-3. Copy `.env.example` to `.env.local` and fill in the project URL and anon/publishable key.
-4. Restart `npm run dev`.
+## Deploy
+Three services: **Supabase** (database and logins), **Vercel** (hosting), **Resend** (email). Every variable name is listed, with comments, in `.env.example`.
 
-## Deploy on Vercel
-Import the repo, add the same two env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`), deploy.
+1. **Supabase.** Create a project. In the SQL editor paste and run all of `supabase/schema.sql` (safe to re-run). From Project Settings, API, copy the project URL, the anon/publishable key and the `service_role` key.
+2. **Vercel.** Import the GitHub repo (branch `main`). Under Environment Variables add:
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only, never share it), `NEXT_PUBLIC_APP_URL` (the public address, for example `https://tracker.yourchurch.org`, no trailing slash), and for email `RESEND_API_KEY`, `EMAIL_FROM` and optionally `PASTORAL_CARE_EMAIL`. Deploy. Set `NEXT_PUBLIC_APP_URL` before the deploy (it is read at build time); change it and you must redeploy.
+3. **Resend.** Add and verify your sending domain, create an API key, and use an address on that domain in `EMAIL_FROM`. Turn open and click tracking off.
+4. **First pastor login** (once, on your own computer, after step 1). Put the Supabase URL, the service role key and `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, `FIRST_ADMIN_NAME` in `.env.local`, then:
+   ```bash
+   npx tsx scripts/create-first-admin.ts
+   ```
+   Sign in at your site; you are asked to choose a new password straight away. Then delete `FIRST_ADMIN_PASSWORD` from `.env.local`. Add everyone else from **Users**.
+
+Emails (password reset, follow-up links) use `NEXT_PUBLIC_APP_URL` for every link, never the address of whoever triggered them. If a required variable is missing the app serves only a plain "not configured" page naming it, so it can never fall back to demo data or to a localhost link.
 
 ## Login and roles
 - **Roles:** pastor, minister and pastoral team have full access (including the Users screen). A **leader** is scoped to the groups they lead (`groups.leader_id`): virtual cell and home cell leaders take attendance for the people in their own cells (Check-in); cell, homogeneous group and fellowship leaders log contacts and integrate people in their own groups (Follow-ups). They see only **My people**, Check-in, Follow-ups and the pages of their own groups and people, all read-only. Dashboard, People, Reports, Oversight, Users and Cells & Groups stay full-access only. **Oversight** (pastor, minister, pastoral team) shows how each leader is following up their people, with Excel and PDF export of the leader table.
-- **Demo mode** (no Supabase keys): the login page lists five demo accounts (pastor, minister, pastoral team, cell leader, home cell leader). All use the password shown there.
-- **Real Supabase:** run `supabase/schema.sql` (safe to re-run; it adds `app_users`, `people.email` and `groups.leader_id`), then put `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (server only) and create the first pastor:
-  ```bash
-  npx tsx scripts/create-first-admin.ts
-  ```
-  It reads `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD` and `FIRST_ADMIN_NAME` from `.env.local`. After that, add people from **Users**.
+- **First login:** see **Deploy**, step 4 (`scripts/create-first-admin.ts`). After that, add people from **Users**.
 - Logins are checked on every page, server action and download, not only in the menu. `proxy.ts` is just a quick first gate.
 
 ## Submit attendance
@@ -58,7 +60,7 @@ Import the repo, add the same two env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PU
 ## Email notifications (Resend)
 - **Who is emailed:** when someone is assigned to a virtual cell, home cell or homogeneous group (profile forms and Add member), that group's leader gets an email with the person's name, phone and email, the group, and a link to their Follow-ups page. When a first timer is registered, the two fellowship leaders and `PASTORAL_CARE_EMAIL` (if set) are told too, and the newcomer gets a short welcome if they gave an email. A leader with no email is skipped with a warning; saving the same group again does not email again.
 - **Set up:** put `RESEND_API_KEY`, `EMAIL_FROM` (a sender on a domain verified in Resend), `PASTORAL_CARE_EMAIL` (optional) and `NEXT_PUBLIC_APP_URL` in `.env.local` (see `.env.example`), and run `supabase/schema.sql` again. Keep open and click tracking off in the Resend dashboard: the app adds no tracking.
-- **Demo mode, or no `RESEND_API_KEY`:** nothing is sent; the screen says "Email would be sent to ...".
+- **No `RESEND_API_KEY`:** nothing is sent; the screen says "Email would be sent to ...".
 - A failed send never undoes a save: it shows "Saved, but the email failed". Every send or skipped send is written to `email_log` (see **Users**, Recent emails).
 
 ## Database lock-down
@@ -66,7 +68,5 @@ Every table has row-level security on and **no policy**, and `anon` / `authentic
 
 ## Passwords
 - A login created from **Users** (or by the first-admin script) has a **temporary password**: at first sign-in the person must choose their own before they can use anything (pages, actions and downloads are refused until they do). An admin password reset puts them back on a temporary password.
-- **Forgot your password?** is on the login page. It emails a single-use link (valid 60 minutes, at most 3 requests an hour per login, same answer for unknown emails) through the email setup above; in demo mode the link is shown on screen. Without `RESEND_API_KEY` on a real server the page says it is not set up, and a pastor can reset the password from Users.
+- **Forgot your password?** is on the login page. It emails a single-use link (valid 60 minutes, at most 3 requests an hour per login, same answer for unknown emails) through the email setup above. Without `RESEND_API_KEY` on a real server the page says it is not set up, and a pastor can reset the password from Users.
 - **Change role:** on Users, full-access users can change anyone else's role (not their own). It applies from the person's next request.
-
-Regenerate sample data: `npx tsx scripts/gen-seed.ts`

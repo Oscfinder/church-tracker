@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { isDemoMode } from "./env";
+import { appUrl, isDemoMode } from "./env";
 import { getAdminDb } from "./supabase-server";
 import { deliver, type EmailReason, type EmailStatus, type EmailType, type Message } from "./email-core";
 
@@ -12,7 +12,7 @@ export function emailConfig() {
     apiKey: process.env.RESEND_API_KEY || undefined,
     from: process.env.EMAIL_FROM || undefined,
     pastoralCare: (process.env.PASTORAL_CARE_EMAIL || "").trim() || undefined,
-    appUrl: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+    appUrl,
     demo: isDemoMode,
   };
 }

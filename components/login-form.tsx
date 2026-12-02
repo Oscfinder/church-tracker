@@ -7,10 +7,8 @@ import { login } from "@/lib/auth-actions";
 import { Brand } from "@/components/brand";
 import { btn, field } from "@/components/ui";
 
-export type DemoAccount = { email: string; label: string; note: string };
-
-/** Email and password sign-in. In demo mode it also lists the demo accounts so they can be filled in with one click. */
-export function LoginForm({ demo, notice }: { demo: { accounts: DemoAccount[]; password: string } | null; notice?: string }) {
+/** Email and password sign-in. */
+export function LoginForm({ notice }: { notice?: string }) {
   const [state, action, pending] = useActionState(login, {});
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,25 +20,6 @@ export function LoginForm({ demo, notice }: { demo: { accounts: DemoAccount[]; p
         <h1 className="text-2xl font-semibold tracking-tight text-ink">Growth Tracker</h1>
         <p className="mt-1 text-sm text-ink-3">Sign in to continue</p>
       </div>
-
-      {demo && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-semibold">Demo mode: no Supabase keys, so these sample accounts work.</p>
-          <p className="mt-0.5 text-xs">Every demo account uses the password <code className="rounded bg-amber-100 px-1 font-semibold">{demo.password}</code>. Click one to fill in the form.</p>
-          <ul className="mt-3 divide-y divide-amber-200 rounded-lg border border-amber-200 bg-white/60">
-            {demo.accounts.map((a) => (
-              <li key={a.email} className="flex items-center justify-between gap-3 px-3 py-2">
-                <div className="min-w-0">
-                  <div className="font-medium">{a.label} <span className="font-normal text-amber-800">&middot; {a.email}</span></div>
-                  <div className="text-xs text-amber-800">{a.note}</div>
-                </div>
-                <button type="button" onClick={() => { setEmail(a.email); setPassword(demo.password); }}
-                  className="shrink-0 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-amber-100">Use</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       <form action={action} className="space-y-4 rounded-xl border border-line bg-surface p-6">
         <div>
