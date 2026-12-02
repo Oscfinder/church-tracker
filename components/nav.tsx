@@ -1,0 +1,59 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { KeyRound } from "lucide-react";
+import { Brand } from "@/components/brand";
+import { LogoutButton } from "@/components/logout-button";
+import { BottomBar } from "@/components/bottom-bar";
+import { fullLinks, isActive, leaderLinks, type NavUser } from "@/components/nav-items";
+
+export type { NavUser };
+
+/**
+ * Large screens (768px and up): the sidebar. Small screens: just the brand strip at the top, with the bottom tab bar (BottomBar) for navigation
+ * and its More sheet for the account. A user on a temporary password has no bar, so the account links stay visible for them on every screen size.
+ */
+export function Nav({ user }: { user: NavUser }) {
+  const path = usePathname();
+  const links = user.locked ? [] : user.full ? fullLinks : leaderLinks(user); // on a temporary password: no pages until a new one is chosen
+  return (
+    <>
+    <aside className="flex shrink-0 flex-col border-b border-line bg-surface md:sticky md:top-0 md:h-screen md:w-60 md:overflow-y-auto md:border-b-0 md:border-r">
+      <div className="px-5 pt-5 pb-3 md:pb-6">
+        <div className="mb-2"><Brand /></div>
+        <div className="text-lg font-semibold text-ink">Growth Tracker</div>
+      </div>
+      <nav className="hidden gap-1 px-3 md:flex md:flex-col md:overflow-visible md:pb-0">
+        {links.map(({ href, label, icon: Icon }) => {
+          const active = isActive(path, href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                active ? "bg-brand text-white" : "text-ink-2 hover:bg-background"
+              }`}
+            >
+              <Icon size={17} aria-hidden />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className={`${user.locked ? "" : "hidden md:block"} mt-auto border-t border-line bg-surface px-4 py-3 md:sticky md:bottom-0 md:py-4`}>
+        <div className="truncate text-sm font-medium text-ink">{user.name}</div>
+        <div className="text-xs text-ink-3">{user.roleLabel}</div>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <Link href="/change-password" className={`inline-flex items-center gap-1 text-xs font-medium hover:text-brand ${path === "/change-password" ? "text-brand" : "text-ink-2"}`}>
+            <KeyRound size={12} aria-hidden /> Change password
+          </Link>
+          <LogoutButton />
+        </div>
+      </div>
+    </aside>
+    {!user.locked && <BottomBar user={user} />}
+    </>
+  );
+}

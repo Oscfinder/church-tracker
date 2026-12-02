@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --background: #f7f6f3;
+  --surface: #ffffff;
+  --ink: #1c1b19;
+  --ink-2: #52514e;
+  --ink-3: #6f6e69;
+  --line: #e7e5e0;
+  --brand: #3b3f9e;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+select, input[type="text"], input[type="date"], input[type="search"], input[type="tel"] {
+  background: var(--surface);
+}
+
+/* Buttons show the hand cursor on hover (Tailwind's reset makes them the plain arrow). Disabled ones do not. */
+button, [role="button"], input[type="submit"], input[type="button"] { cursor: pointer; }
+button:disabled, [role="button"][aria-disabled="true"], input[type="submit"]:disabled { cursor: not-allowed; }

@@ -1,0 +1,141 @@
+import "server-only";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import type { AppRole, AppUser, Group } from "./types";
+import { isDemoMode } from "./env";
+import { DEMO_COOKIE, verifyDemoSession } from "./demo-session";
+import { demoCredById } from "./demo-auth";
+import { createSessionClient, getAdminDb } from "./supabase-server";
+import { getDb, loadModel } from "./db";
+import { buildScope, type PersonScopeFields, type Scope } from "./scope";
+
+// The data access layer for login. Every page, server action and route handler calls into here:
+// the proxy only does a cheap cookie check, so this is where a session is really verified.
+
+export type AuthUser = { id: string; email: string; name: string; role: AppRole; personId: string; mustChangePassword: boolean };
+
+export const ROLE_LABEL: Record<AppRole, string> = { pastor: "Pastor", minister: "Minister", pastoral_team: "Pastoral team", leader: "Leader" };
+export const ROLES: AppRole[] = ["pastor", "minister", "pastoral_team", "leader"];
+/** Pastor, minister and pastoral team see and change everything, including the Users screen. */
+export const isFullAccess = (role: AppRole) => role === "pastor" || role === "minister" || role === "pastoral_team";
+/** Where a user lands after logging in. */
+export const homeFor = (role: AppRole) => (isFullAccess(role) ? "/" : "/my-people");
+
+/** The id and email of whoever the browser says it is: demo cookie, or the Supabase session. */
+async function sessionIdentity(): Promise<{ id: string; email: string } | null> {
+  if (isDemoMode) {
+    const id = verifyDemoSession((await cookies()).get(DEMO_COOKIE)?.value);
+    const cred = id ? demoCredById(id) : null;
+    return cred ? { id: cred.id, email: cred.email } : null;
+  }
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.auth.getUser(); // asks Supabase Auth, so a revoked or banned session is rejected
+  return error || !data.user ? null : { id: data.user.id, email: data.user.email ?? "" };
+}
+
+/** Load the login record for an auth user id. Null when there is no record or the account is deactivated. */
+export async function loadAppUser(id: string): Promise<(AppUser & { name: string }) | null> {
+  const db = getAdminDb();
+  const row = (await db.from("app_users").select("*").eq("id", id).maybeSingle()).data as AppUser | null;
+  if (!row || !row.active) return null;
+  const person = (await db.from("people").select("*").eq("id", row.person_id).maybeSingle()).data as { full_name: string } | null;
+  return { ...row, name: person?.full_name ?? "Unknown" };
+}
+
+/** The logged-in user, or null (never redirects). Safe to call from the root layout and the login page. */
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
+  try {
+    const who = await sessionIdentity();
+    if (!who) return null;
+    const au = await loadAppUser(who.id);
+    return au ? { id: au.id, email: who.email, name: au.name, role: au.role, personId: au.person_id, mustChangePassword: !!au.must_change_password } : null;
+  } catch (e) {
+    console.error("Could not check the session:", e instanceof Error ? e.message : e);
+    return null;
+  }
+});
+
+/**
+ * Pages and server actions that need any logged-in user. Someone still on a temporary password is sent to /change-password and
+ * cannot use anything else, in pages or in direct action calls, until they choose a new one (only the change-password page and
+ * action pass allowTemporaryPassword).
+ */
+export async function requireUser(opts: { allowTemporaryPassword?: boolean } = {}): Promise<AuthUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.mustChangePassword && !opts.allowTemporaryPassword) redirect("/change-password");
+  return user;
+}
+
+/** Pages and server actions for pastor, minister and pastoral team. Leaders are sent to their own page. */
+export async function requireFullAccess(): Promise<AuthUser> {
+  const user = await requireUser();
+  if (!isFullAccess(user.role)) redirect("/my-people");
+  return user;
+}
+
+// ---------------------------------------------------------------------------
+// Scope: what a leader may see and do. Worked out once from the groups they lead and used by every page and server action.
+// ---------------------------------------------------------------------------
+
+/** The current user's scope. Full access = no limits; a leader = the groups where groups.leader_id is their person id. */
+export const getScope = cache(async (): Promise<Scope> => {
+  const user = await getCurrentUser();
+  if (!user) return buildScope([], false); // not signed in: nothing
+  if (isFullAccess(user.role)) return buildScope([], true);
+  const groups = ((await getDb().from("groups").select("*").eq("leader_id", user.personId)).data ?? []) as Group[];
+  return buildScope(groups, false);
+});
+
+/** Check-in page: full access, or a leader of a virtual cell or home cell. Anyone else goes to /my-people. */
+export async function requireAttendanceAccess(): Promise<{ user: AuthUser; scope: Scope }> {
+  const user = await requireUser();
+  const scope = await getScope();
+  if (!scope.canTakeAttendance) redirect("/my-people");
+  return { user, scope };
+}
+
+/** Follow-ups page: full access, or a leader of a virtual cell, homogeneous group or fellowship. */
+export async function requireFollowUpAccess(): Promise<{ user: AuthUser; scope: Scope }> {
+  const user = await requireUser();
+  const scope = await getScope();
+  if (!scope.canFollowUp) redirect("/my-people");
+  return { user, scope };
+}
+
+/**
+ * For the attendance server action: may this user mark this person present or absent?
+ * Returns null when refused (out of scope, or not allowed at all), otherwise whether the user has full access.
+ * Not signed in redirects to /login.
+ */
+export async function authorizeAttendance(personId: string): Promise<{ full: boolean } | null> {
+  await requireUser();
+  const scope = await getScope();
+  if (scope.full) return { full: true };
+  if (!scope.canTakeAttendance) return null;
+  const person = (await getDb().from("people").select("*").eq("id", personId).maybeSingle()).data as PersonScopeFields | null;
+  return person && scope.canMarkAttendance(person) ? { full: false } : null;
+}
+
+/**
+ * For the "place in a department" server action: full access may place anyone; a leader of a virtual cell may place only a Member
+ * (4+ visits, not serving yet) who is in one of THEIR cells. Anyone else gets null. Not signed in redirects to /login.
+ */
+export async function authorizePlacement(personId: string): Promise<{ user: AuthUser; full: boolean } | null> {
+  const user = await requireUser();
+  const scope = await getScope();
+  if (scope.full) return { user, full: true };
+  const person = (await loadModel()).personById.get(personId);
+  return person && scope.canPlace(person) ? { user, full: false } : null;
+}
+
+/** For the follow-up server actions: the user if this follow-up belongs to a group they lead (or they have full access), otherwise null. */
+export async function authorizeFollowUp(followUpId: string): Promise<AuthUser | null> {
+  const user = await requireUser();
+  const scope = await getScope();
+  if (scope.full) return user;
+  if (!scope.canFollowUp) return null;
+  const fu = (await getDb().from("follow_ups").select("*").eq("id", followUpId).maybeSingle()).data as { group_id: string | null } | null;
+  return fu && scope.canActOnFollowUp(fu) ? user : null;
+}

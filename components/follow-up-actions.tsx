@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Check, Home, MessageCircle, MessageSquare, Phone, X } from "lucide-react";
+import { logContact, logMissedContact, markIntegrated } from "@/lib/actions";
+import { btnGhost, field } from "@/components/ui";
+import type { ContactMethod, FollowUpStatus } from "@/lib/types";
+
+const METHODS: { v: ContactMethod; l: string; Icon: typeof Phone }[] = [
+  { v: "call", l: "Call", Icon: Phone },
+  { v: "sms", l: "SMS sent", Icon: MessageSquare },
+  { v: "whatsapp", l: "WhatsApp", Icon: MessageCircle },
+  { v: "visit", l: "Visit", Icon: Home },
+];
+
+/** The dialog is only mounted while open, so a long list of follow-ups stays light. */
+function LogDialog({ id, who, onClose, onSave }: { id: string; who?: string; onClose: () => void; onSave: (method: ContactMethod, note: string) => Promise<void> }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [method, setMethod] = useState<ContactMethod>("call");
+  const [note, setNote] = useState("");
+  const [pending, start] = useTransition();
+
+  useEffect(() => { ref.current?.showModal(); }, []);
+
+  function save(e: React.FormEvent) {
+    e.preventDefault();
+    start(async () => { await onSave(method, note); onClose(); });
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
+    >
+      <form onSubmit={save} className="space-y-4 p-5 text-left">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-ink">Log a contact</h2>
+            {who && <p className="text-sm text-ink-3">{who}</p>}
+          </div>
+          <button type="button" onClick={() => ref.current?.close()} aria-label="Close" className="rounded p-1 text-ink-3 hover:bg-background"><X size={16} /></button>
+        </div>
+
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-medium text-ink-3">How did you reach them?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {METHODS.map(({ v, l, Icon }) => (
+              <label key={v} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${method === v ? "border-brand bg-brand/5 text-brand" : "border-line text-ink-2 hover:bg-background"}`}>
+                <input type="radio" name="method" value={v} checked={method === v} onChange={() => setMethod(v)} className="sr-only" />
+                <Icon size={15} aria-hidden /> {l}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div>
+          <label htmlFor={`note-${id}`} className="mb-1 block text-xs font-medium text-ink-3">Note (optional)</label>
+          <textarea id={`note-${id}`} value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="What was said, or what to do next" className={`${field} resize-none`} />
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btnGhost} onClick={() => ref.current?.close()}>Cancel</button>
+          <button disabled={pending} className="inline-flex items-center justify-center rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
+            {pending ? "Saving…" : "Save contact"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** Two clear buttons per follow-up: Log contact (opens a small form) and Mark integrated. */
+export function FollowUpActions({ id, status, disabled, who }: { id: string; status: FollowUpStatus; disabled?: boolean; who?: string }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  if (status === "integrated") return <span className="text-xs text-ink-3">Done</span>;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button type="button" disabled={disabled || pending} onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+        <Phone size={12} aria-hidden /> Log contact
+      </button>
+      <button type="button" disabled={disabled || pending} title="Mark as integrated"
+        onClick={() => start(async () => { await markIntegrated(id); })}
+        className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-900 hover:bg-green-100 disabled:opacity-50">
+        <Check size={12} aria-hidden /> Mark integrated
+      </button>
+      {open && <LogDialog id={id} who={who} onClose={() => setOpen(false)} onSave={(m, n) => logContact(id, m, n)} />}
+    </div>
+  );
+}
+
+/** The same Log contact flow for a missed-service item (a person who missed a service whose cell attendance was submitted). */
+export function MissedServiceActions({ personId, serviceId, who }: { personId: string; serviceId: string; who?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button type="button" onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+        <Phone size={12} aria-hidden /> Log contact
+      </button>
+      {open && <LogDialog id={`${personId}-${serviceId}`} who={who} onClose={() => setOpen(false)} onSave={(m, n) => logMissedContact(personId, serviceId, m, n)} />}
+    </div>
+  );
+}
