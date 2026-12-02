@@ -31,13 +31,24 @@ async function fetchAll<T>(table: TableName): Promise<T[]> {
   return out;
 }
 
+/** People who have an Admin login. They run the system, they are not part of the congregation, so they are left out of every list, count and report. */
+async function adminPersonIds(): Promise<Set<string>> {
+  try {
+    const { data } = await getDb().from("app_users").select("person_id").eq("role", "admin");
+    return new Set(((data ?? []) as { person_id: string }[]).map((r) => r.person_id));
+  } catch {
+    return new Set(); // no app_users table yet (schema.sql not run): nothing to hide
+  }
+}
+
 export async function loadSnapshot(): Promise<Snapshot> {
   const [people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts] = await Promise.all([
     fetchAll("people"), fetchAll("groups"), fetchAll("departments"), fetchAll("services"),
     fetchAll("attendance"), fetchAll("follow_ups"), fetchAll("contact_logs"), fetchAll("role_history"),
     fetchAll("attendance_submissions"), fetchAll("attendance_reopens"), fetchAll("missed_service_contacts"),
   ]);
-  return { people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts } as Snapshot;
+  const admins = await adminPersonIds();
+  return { people: admins.size ? people.filter((p) => !admins.has((p as { id: string }).id)) : people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts } as Snapshot;
 }
 
 /** One computed model per request. */

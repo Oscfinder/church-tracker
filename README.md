@@ -25,16 +25,16 @@ Three services: **Supabase** (database and logins), **Vercel** (hosting), **Rese
 2. **Vercel.** Import the GitHub repo (branch `main`). Under Environment Variables add:
    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only, never share it), `NEXT_PUBLIC_APP_URL` (the public address, for example `https://tracker.yourchurch.org`, no trailing slash), and for email `RESEND_API_KEY`, `EMAIL_FROM` and optionally `PASTORAL_CARE_EMAIL`. Deploy. Set `NEXT_PUBLIC_APP_URL` before the deploy (it is read at build time); change it and you must redeploy.
 3. **Resend.** Add and verify your sending domain, create an API key, and use an address on that domain in `EMAIL_FROM`. Turn open and click tracking off.
-4. **First pastor login** (once, on your own computer, after step 1). Put the Supabase URL, the service role key and `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, `FIRST_ADMIN_NAME` in `.env.local`, then:
+4. **First admin login** (once, on your own computer, after step 1). Put the Supabase URL, the service role key and `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD`, `FIRST_ADMIN_NAME` in `.env.local`, then:
    ```bash
    npx tsx scripts/create-first-admin.ts
    ```
-   Sign in at your site; you are asked to choose a new password straight away. Then delete `FIRST_ADMIN_PASSWORD` from `.env.local`. Add everyone else from **Users**.
+   Sign in at your site (the login has the **Admin** role: full access, and it is not listed as a person); you are asked to choose a new password straight away. Then delete `FIRST_ADMIN_PASSWORD` from `.env.local`. Add everyone else from **Users**.
 
 Emails (password reset, follow-up links) use `NEXT_PUBLIC_APP_URL` for every link, never the address of whoever triggered them. If a required variable is missing the app serves only a plain "not configured" page naming it, so it can never fall back to demo data or to a localhost link.
 
 ## Login and roles
-- **Roles:** pastor, minister and pastoral team have full access (including the Users screen). A **leader** is scoped to the groups they lead (`groups.leader_id`): virtual cell and home cell leaders take attendance for the people in their own cells (Check-in); cell, homogeneous group and fellowship leaders log contacts and integrate people in their own groups (Follow-ups). They see only **My people**, Check-in, Follow-ups and the pages of their own groups and people, all read-only. Dashboard, People, Reports, Oversight, Users and Cells & Groups stay full-access only. **Oversight** (pastor, minister, pastoral team) shows how each leader is following up their people, with Excel and PDF export of the leader table.
+- **Roles:** admin, pastor, minister and pastoral team have full access (including the Users screen). **Admin** is for whoever runs the system: it is not listed as a person in People, Reports, Birthdays or counts, and only an admin can create, change, reset or deactivate another admin. A **leader** is scoped to the groups they lead (`groups.leader_id`): virtual cell and home cell leaders take attendance for the people in their own cells (Check-in); cell, homogeneous group and fellowship leaders log contacts and integrate people in their own groups (Follow-ups). They see only **My people**, Check-in, Follow-ups and the pages of their own groups and people, all read-only. Dashboard, People, Reports, Oversight, Users and Cells & Groups stay full-access only. **Oversight** (pastor, minister, pastoral team) shows how each leader is following up their people, with Excel and PDF export of the leader table.
 - **First login:** see **Deploy**, step 4 (`scripts/create-first-admin.ts`). After that, add people from **Users**.
 - Logins are checked on every page, server action and download, not only in the menu. `proxy.ts` is just a quick first gate.
 

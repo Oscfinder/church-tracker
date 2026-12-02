@@ -1,4 +1,4 @@
-// Creates the first pastor login, for a project that uses real Supabase (not demo mode).
+// Creates the first admin login, for a project that uses real Supabase (not demo mode).
 //
 //   1. Run supabase/schema.sql in the Supabase SQL editor (it creates the app_users table).
 //   2. Put these in .env.local (see .env.example):
@@ -37,9 +37,9 @@ if (password.length < 8) fail("FIRST_ADMIN_PASSWORD must be at least 8 character
 const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
 async function main() {
-  const { data: existing, error: existingError } = await db.from("app_users").select("id").eq("role", "pastor").limit(1);
+  const { data: existing, error: existingError } = await db.from("app_users").select("id").in("role", ["admin", "pastor"]).limit(1);
   if (existingError) fail(`Could not read app_users: ${existingError.message}\nHave you run supabase/schema.sql?`);
-  if (existing?.length) fail("A pastor login already exists, so nothing was changed. Use the Users screen to add more logins.");
+  if (existing?.length) fail("An admin or pastor login already exists, so nothing was changed. Use the Users screen to add more logins.");
 
   // The person this login belongs to: an existing one, or a new pastor record.
   let personId = personIdFromEnv;
@@ -56,13 +56,13 @@ async function main() {
       email,
       gender: env("FIRST_ADMIN_GENDER") === "female" ? "female" : "male",
       marital_status: ["single", "widowed", "divorced"].includes(env("FIRST_ADMIN_MARITAL")) ? env("FIRST_ADMIN_MARITAL") : "married",
-      role: "pastor",
+      role: "member", // the admin runs the system: not a pastor, and left out of the church lists
       first_visit_date: new Date().toISOString().slice(0, 10),
     }).select("id").single();
     if (error || !data) fail(`Could not create the person: ${error?.message}`);
     personId = data.id;
     createdPerson = true;
-    await db.from("role_history").insert({ person_id: personId, from_role: null, to_role: "pastor", changed_at: new Date().toISOString() });
+    await db.from("role_history").insert({ person_id: personId, from_role: null, to_role: "member", changed_at: new Date().toISOString() });
   }
 
   const undo = async () => { if (createdPerson) await db.from("people").delete().eq("id", personId); };
@@ -70,14 +70,14 @@ async function main() {
   const { data: created, error: authError } = await db.auth.admin.createUser({ email, password, email_confirm: true });
   if (authError || !created.user) { await undo(); fail(`Could not create the login: ${authError?.message}`); }
 
-  const { error: rowError } = await db.from("app_users").insert({ id: created.user.id, person_id: personId, role: "pastor", active: true, must_change_password: true });
+  const { error: rowError } = await db.from("app_users").insert({ id: created.user.id, person_id: personId, role: "admin", active: true, must_change_password: true });
   if (rowError) {
     await db.auth.admin.deleteUser(created.user.id);
     await undo();
     fail(`Could not save the login record: ${rowError.message}`);
   }
 
-  console.log(`\nCreated the first pastor login for ${email}.\nSign in at /login: you will be asked to choose a new password straight away. Then remove FIRST_ADMIN_PASSWORD from .env.local.\n`);
+  console.log(`\nCreated the first admin login for ${email}.\nSign in at /login: you will be asked to choose a new password straight away. Then remove FIRST_ADMIN_PASSWORD from .env.local.\n`);
 }
 
 main().catch((e) => fail(`Unexpected error: ${e instanceof Error ? e.message : String(e)}`));

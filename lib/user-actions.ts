@@ -19,12 +19,13 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
 /** Create a login for an existing person (or a new one): the auth account, the app_users row and the email on the person. */
 export async function createLogin(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireFullAccess();
+  const me = await requireFullAccess();
   const role = str(fd, "role") as AppRole;
   const email = str(fd, "email").toLowerCase();
   const password = String(fd.get("password") ?? "");
   const choice = str(fd, "person_id");
   if (!ROLES.includes(role)) return { error: "Choose a role." };
+  if (role === "admin" && me.role !== "admin") return { error: "Only an admin can create an admin login." };
   if (!EMAIL_PATTERN.test(email)) return { error: "Enter a valid email address." };
   if (password.length < MIN_PASSWORD) return { error: `The temporary password must be at least ${MIN_PASSWORD} characters.` };
   if (!choice) return { error: "Choose a person, or create a new one." };
@@ -95,13 +96,14 @@ export async function createLogin(_prev: FormState, fd: FormData): Promise<FormS
 }
 
 export async function resetPassword(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireFullAccess();
+  const me = await requireFullAccess();
   const userId = str(fd, "user_id");
   const password = String(fd.get("password") ?? "");
   if (password.length < MIN_PASSWORD) return { error: `The password must be at least ${MIN_PASSWORD} characters.` };
   const admin = getAdminDb();
   const row = (await admin.from("app_users").select("*").eq("id", userId).maybeSingle()).data as AppUser | null;
   if (!row) return { error: "That login was not found." };
+  if (row.role === "admin" && me.role !== "admin") return { error: "Only an admin can reset an admin's password." };
   try {
     if (isDemoMode) {
       const cred = demoCredById(userId);
@@ -129,6 +131,7 @@ export async function changeUserRole(fd: FormData) {
   const admin = getAdminDb();
   const row = (await admin.from("app_users").select("*").eq("id", userId).maybeSingle()).data as AppUser | null;
   if (!row || row.role === role) return;
+  if ((row.role === "admin" || role === "admin") && me.role !== "admin") return; // only an admin can add, change or remove an admin
   await admin.from("app_users").update({ role }).eq("id", userId); // read from the database on every request, so it applies at once
   revalidatePath("/users");
 }
@@ -142,6 +145,7 @@ export async function setUserActive(fd: FormData) {
   const admin = getAdminDb();
   const row = (await admin.from("app_users").select("*").eq("id", userId).maybeSingle()).data as AppUser | null;
   if (!row) return;
+  if (row.role === "admin" && me.role !== "admin") return; // only an admin can deactivate an admin
   await admin.from("app_users").update({ active }).eq("id", userId);
   if (!isDemoMode) await admin.auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" }); // also stops tokens already issued
   revalidatePath("/users");

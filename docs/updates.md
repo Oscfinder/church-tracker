@@ -10,6 +10,15 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-03: Admin role
+- **What changed:** a new login role, **Admin**, for whoever runs the system. It has full access (everything a pastor can do, including Users) and the sidebar shows "Admin". Admins are **not part of the church lists**: a person who has an Admin login is left out of People, Reports, Birthdays, counts, Oversight and the Check-in lists (done once, in `loadSnapshot` in `lib/db.ts`). Pastor, minister and pastoral team keep exactly their old access, including the Users screen.
+- **Who can manage admins:** only an admin can create an admin login, change someone to or from Admin, reset an admin's password or deactivate an admin (checked in the server actions; the Users screen hides the Admin choice from non-admins and shows "Only an admin can change this login" on admin rows). As before, nobody can change their own role.
+- **Database:** `supabase/schema.sql` widens the `app_users.role` check to include `admin` (drop and re-add the constraint; safe to re-run). **It must be run in Supabase before any login can be set to admin.**
+- **First-admin script:** `scripts/create-first-admin.ts` now creates an Admin login (the person record is a Member, not a Pastor) and refuses to run if an admin or a pastor login already exists.
+- **Files:** `lib/types.ts`, `lib/auth.ts`, `lib/user-actions.ts`, `lib/db.ts`, `components/users-admin.tsx`, `app/users/page.tsx`, `supabase/schema.sql`, `scripts/create-first-admin.ts`, `README.md`.
+- **Tested:** typecheck, lint; the real `schema.sql` on a fresh Postgres, run twice: `admin` is accepted and an invented role is rejected. **Not tested:** the role in the running app against the real Supabase project (needs the SQL step first), the Users screen in a browser, the hiding of the admin's person record with real data, and the older pglite suite (it needs `seed.sql`, which exists only on `demo`). An admin's contact logs, if they log any, are credited to nobody in Oversight (they are not a listed leader).
+- **Judgement calls to confirm:** (1) an admin cannot open their own person page (it is hidden, like the rest of the lists); (2) the existing pastor login of the first user must be changed to admin by SQL, because nobody can change their own role.
+
 ## 2026-12-03: Show/hide eye on password fields
 - **What changed:** every password box (Sign in, Change password: current, new and confirm, Reset password: new and confirm) has an eye button at its right end. Click to show the password, click again to hide it (icon switches between Eye and EyeOff; the button reads "Show password" / "Hide password" for screen readers, 44px wide, keyboard reachable). The typed text, validation, autocomplete and form submission are unchanged. The admin screens on Users that show a temporary password in plain text were not changed.
 - **Files:** `components/password-input.tsx` (new); `components/login-form.tsx`, `components/change-password-form.tsx`, `components/reset-password-form.tsx`.

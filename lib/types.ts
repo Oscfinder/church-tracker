@@ -2,8 +2,8 @@
 export type Role = "attendee" | "member" | "minister" | "pastor";
 /** What role_history records: the roles above plus "worker" (someone placed in, or removed from, a department). */
 export type HistoryRole = Role | "worker";
-/** Login roles (app_users.role). Pastor, minister and pastoral_team have full access; a leader's scope comes from the groups they lead. */
-export type AppRole = "pastor" | "minister" | "pastoral_team" | "leader";
+/** Login roles (app_users.role). Admin, pastor, minister and pastoral_team have full access (admin also stays out of the church lists); a leader's scope comes from the groups they lead. */
+export type AppRole = "admin" | "pastor" | "minister" | "pastoral_team" | "leader";
 export type AppUser = { id: string; person_id: string; role: AppRole; active: boolean; must_change_password: boolean; created_at: string };
 export type Touchpoint = "pastoral_care" | "cell" | "homogeneous" | "fellowship";
 export type FollowUpStatus = "pending" | "contacted" | "integrated";

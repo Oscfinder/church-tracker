@@ -15,10 +15,10 @@ import { buildScope, type PersonScopeFields, type Scope } from "./scope";
 
 export type AuthUser = { id: string; email: string; name: string; role: AppRole; personId: string; mustChangePassword: boolean };
 
-export const ROLE_LABEL: Record<AppRole, string> = { pastor: "Pastor", minister: "Minister", pastoral_team: "Pastoral team", leader: "Leader" };
-export const ROLES: AppRole[] = ["pastor", "minister", "pastoral_team", "leader"];
-/** Pastor, minister and pastoral team see and change everything, including the Users screen. */
-export const isFullAccess = (role: AppRole) => role === "pastor" || role === "minister" || role === "pastoral_team";
+export const ROLE_LABEL: Record<AppRole, string> = { admin: "Admin", pastor: "Pastor", minister: "Minister", pastoral_team: "Pastoral team", leader: "Leader" };
+export const ROLES: AppRole[] = ["admin", "pastor", "minister", "pastoral_team", "leader"];
+/** Admin, pastor, minister and pastoral team see and change everything, including the Users screen. */
+export const isFullAccess = (role: AppRole) => role === "admin" || role === "pastor" || role === "minister" || role === "pastoral_team";
 /** Where a user lands after logging in. */
 export const homeFor = (role: AppRole) => (isFullAccess(role) ? "/" : "/my-people");
 

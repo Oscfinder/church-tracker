@@ -94,18 +94,21 @@ alter table people add column if not exists birth_day smallint check (birth_day 
 alter table people add column if not exists birth_month smallint check (birth_month between 1 and 12);
 alter table people add column if not exists birth_year smallint check (birth_year >= 1900); -- optional
 
--- Logins (Supabase Auth users). The row id is the auth user id. Roles: pastor, minister and pastoral_team have full
+-- Logins (Supabase Auth users). The row id is the auth user id. Roles: admin, pastor, minister and pastoral_team have full
 -- access; leader is scoped to the groups they lead. Only the server (service role key) reads or writes this table.
 create table if not exists app_users (
   id uuid primary key references auth.users(id) on delete cascade,
   person_id uuid not null unique references people(id) on delete cascade,
-  role text not null check (role in ('pastor','minister','pastoral_team','leader')),
+  role text not null check (role in ('admin','pastor','minister','pastoral_team','leader')),
   active boolean not null default true,
   -- true while the person is on a temporary password: they must choose a new one before using the app
   must_change_password boolean not null default false,
   created_at timestamptz not null default now()
 );
 alter table app_users add column if not exists must_change_password boolean not null default false;
+-- The Admin role (added later): widen the check on an existing table. Safe to re-run.
+alter table app_users drop constraint if exists app_users_role_check;
+alter table app_users add constraint app_users_role_check check (role in ('admin','pastor','minister','pastoral_team','leader'));
 alter table app_users enable row level security; -- no policies on purpose: the anon key cannot touch logins or roles
 create index if not exists app_users_person_idx on app_users(person_id);
 

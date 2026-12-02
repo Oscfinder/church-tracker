@@ -43,7 +43,7 @@ export default async function Users() {
   return (
     <>
       <PageHeader title="Users" subtitle="Who can log in, and what they can do. Pastors, ministers and the pastoral team see everything; leaders see only their own page for now.">
-        {!problem && <CreateLoginModal people={people} />}
+        {!problem && <CreateLoginModal people={people} canMakeAdmin={me.role === "admin"} />}
       </PageHeader>
 
       {problem ? (
@@ -61,7 +61,7 @@ export default async function Users() {
                     <tr key={u.id} className={`hover:bg-background/60 ${u.active ? "" : "bg-stone-50"}`}>
                       <td className={tdSn}>{i + 1}</td>
                       <td className={td}>
-                        <Link href={`/people/${u.personId}`} className="font-medium text-ink hover:text-brand hover:underline">{u.name}</Link>
+                        {u.role === "admin" ? <span className="font-medium text-ink">{u.name}</span> : <Link href={`/people/${u.personId}`} className="font-medium text-ink hover:text-brand hover:underline">{u.name}</Link>}
                         {u.id === me.id && <span className="ml-2 text-xs text-ink-3">(you)</span>}
                       </td>
                       <td className={`${td} text-ink-2`}>{u.email || "–"}</td>
@@ -74,11 +74,12 @@ export default async function Users() {
                       </td>
                       <td className={`${td} num whitespace-nowrap text-ink-2`}>{when(u.lastLogin)}</td>
                       <td className={td}>
+                        {u.role === "admin" && me.role !== "admin" ? <span className="text-xs text-ink-3">Only an admin can change this login</span> : (
                         <div className="flex flex-wrap items-center gap-2">
-                          {u.id !== me.id && <RoleChanger userId={u.id} name={u.name} role={u.role} />}
+                          {u.id !== me.id && <RoleChanger userId={u.id} name={u.name} role={u.role} canMakeAdmin={me.role === "admin"} />}
                           <ResetPasswordModal userId={u.id} name={u.name} />
                           <ActiveToggle userId={u.id} name={u.name} active={u.active} isSelf={u.id === me.id} />
-                        </div>
+                        </div>)}
                       </td>
                     </tr>
                   ))}
