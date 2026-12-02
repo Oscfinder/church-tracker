@@ -6,6 +6,7 @@ import { LogIn } from "lucide-react";
 import { login } from "@/lib/auth-actions";
 import { Brand } from "@/components/brand";
 import { btn, field } from "@/components/ui";
+import { PasswordInput } from "@/components/password-input";
 
 /** Email and password sign-in. */
 export function LoginForm({ notice }: { notice?: string }) {
@@ -28,7 +29,7 @@ export function LoginForm({ notice }: { notice?: string }) {
         </div>
         <div>
           <label htmlFor="password" className="mb-1 block text-xs font-medium text-ink-3">Password</label>
-          <input id="password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
+          <PasswordInput id="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {notice && <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">{notice}</p>}
         {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{state.error}</p>}
