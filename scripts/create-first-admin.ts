@@ -12,7 +12,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { makeFullName, splitFullName } from "../lib/person-info";
 
-try { process.loadEnvFile(".env.local"); } catch { /* the variables may already be set in the shell */ }
+for (const f of [".env.local", ".env"]) { try { process.loadEnvFile(f); } catch { /* not there: the variables may be set in the shell, or in the other file */ } }
 
 const env = (k: string) => (process.env[k] ?? "").trim();
 const url = env("NEXT_PUBLIC_SUPABASE_URL");
