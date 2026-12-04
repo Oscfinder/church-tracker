@@ -1,6 +1,6 @@
 # Updates
 
-A running log of changes made to the Church Growth Tracker. Newest entries go at the top.
+A running log of changes made to the Church Growth Tracker. Newest entries go at the top...
 
 <!-- Entry template:
 
