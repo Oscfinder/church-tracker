@@ -12,6 +12,7 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 
 ## 2026-12-06: Departments screen (add, rename, remove)
 - **What changed:** the real database had no departments (they only ever came from the sample data, which is not on `main`), so Serving department had nothing to choose and nobody could be placed as a Worker. **Cells & Groups** now ends with a **Departments** section for full-access users: add a department, rename it (people keep it, they point at its id), remove it. Remove is disabled while anyone serves in it or wants to join it, and the server refuses it too, so nobody quietly loses their place. Each row shows how many serve and how many want to join. Names are unique ignoring capitals, one name per department, up to 60 characters.
+- **Add button:** while a department is being added, the Add department button is greyed, slightly blurred, unclickable and reads "Adding…", so it cannot be pressed twice.
 - **Files:** `components/departments-panel.tsx` (new), `app/groups/page.tsx`, `lib/actions.ts` (`createDepartment`, `renameDepartment`, `deleteDepartment`; all `requireFullAccess`).
 - **Tested:** typecheck, lint, production build. **Not tested:** the three actions and the screen running (they were not run against the real database, to avoid writing test rows into it), and a leader is refused by the same check as every other full-access action.
 
