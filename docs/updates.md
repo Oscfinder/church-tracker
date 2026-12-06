@@ -10,6 +10,11 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-06: Departments screen (add, rename, remove)
+- **What changed:** the real database had no departments (they only ever came from the sample data, which is not on `main`), so Serving department had nothing to choose and nobody could be placed as a Worker. **Cells & Groups** now ends with a **Departments** section for full-access users: add a department, rename it (people keep it, they point at its id), remove it. Remove is disabled while anyone serves in it or wants to join it, and the server refuses it too, so nobody quietly loses their place. Each row shows how many serve and how many want to join. Names are unique ignoring capitals, one name per department, up to 60 characters.
+- **Files:** `components/departments-panel.tsx` (new), `app/groups/page.tsx`, `lib/actions.ts` (`createDepartment`, `renameDepartment`, `deleteDepartment`; all `requireFullAccess`).
+- **Tested:** typecheck, lint, production build. **Not tested:** the three actions and the screen running (they were not run against the real database, to avoid writing test rows into it), and a leader is refused by the same check as every other full-access action.
+
 ## 2026-12-03: Admin role
 - **What changed:** a new login role, **Admin**, for whoever runs the system. It has full access (everything a pastor can do, including Users) and the sidebar shows "Admin". Admins are **not part of the church lists**: a person who has an Admin login is left out of People, Reports, Birthdays, counts, Oversight and the Check-in lists (done once, in `loadSnapshot` in `lib/db.ts`). Pastor, minister and pastoral team keep exactly their old access, including the Users screen.
 - **Who can manage admins:** only an admin can create an admin login, change someone to or from Admin, reset an admin's password or deactivate an admin (checked in the server actions; the Users screen hides the Admin choice from non-admins and shows "Only an admin can change this login" on admin rows). As before, nobody can change their own role.

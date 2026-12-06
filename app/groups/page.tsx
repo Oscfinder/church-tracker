@@ -6,6 +6,7 @@ import { CELL_SIZE, isMemberStage, membersOfGroup } from "@/lib/compute";
 import type { Group } from "@/lib/types";
 import { AddGroupModal } from "@/components/add-group-modal";
 import { GroupTable, type GroupRow } from "@/components/group-table";
+import { DepartmentsPanel } from "@/components/departments-panel";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function Groups() {
@@ -33,6 +34,12 @@ export default async function Groups() {
     { title: "Fellowships", empty: "No fellowships yet.", rows: m.fellowships.map((g) => rowFor(g)) },
   ];
 
+  const departments = m.departments.map((d) => ({
+    id: d.id, name: d.name,
+    serving: m.people.filter((p) => p.department_id === d.id).length,
+    interested: m.people.filter((p) => p.interest_department_id === d.id).length,
+  })).sort((a, b) => a.name.localeCompare(b.name));
+
   return (
     <>
       <PageHeader title="Cells & Groups" subtitle="Virtual cells of 5 for newcomers, home cells for members, homogeneous groups and fellowships, with how many first timers each has integrated.">
@@ -45,6 +52,12 @@ export default async function Groups() {
           <Card className="!p-0"><GroupTable rows={s.rows} empty={s.empty} leaders={leaders} /></Card>
         </section>
       ))}
+
+      <section className="mt-8">
+        <h2 className="mb-1 text-sm font-semibold text-ink">Departments</h2>
+        <p className="mb-3 text-xs text-ink-3">Where workers and ministers serve. Place a person from their profile (Serving department).</p>
+        <Card className="!p-0"><DepartmentsPanel rows={departments} /></Card>
+      </section>
     </>
   );
 }

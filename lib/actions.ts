@@ -513,3 +513,43 @@ export async function setRole(fd: FormData) {
   }
   refresh();
 }
+
+// ---- Departments (full access). Workers and ministers serve in one; people can also say which one they want to join.
+
+/** Add a department. A name that already exists (any capitalisation) is ignored. */
+export async function createDepartment(fd: FormData) {
+  await requireFullAccess();
+  const db = getDb();
+  const name = str(fd, "name").replace(/\s+/g, " ");
+  if (!name || name.length > 60) return;
+  const all = check(await db.from("departments").select("*")) as { id: string; name: string }[];
+  if (all.some((d) => d.name.toLowerCase() === name.toLowerCase())) return;
+  check(await db.from("departments").insert({ name }));
+  refresh();
+}
+
+/** Rename a department. People keep it (they point at its id, not its name). */
+export async function renameDepartment(fd: FormData) {
+  await requireFullAccess();
+  const db = getDb();
+  const id = str(fd, "department_id");
+  const name = str(fd, "name").replace(/\s+/g, " ");
+  if (!id || !name || name.length > 60) return;
+  const all = check(await db.from("departments").select("*")) as { id: string; name: string }[];
+  if (!all.some((d) => d.id === id) || all.some((d) => d.id !== id && d.name.toLowerCase() === name.toLowerCase())) return;
+  check(await db.from("departments").update({ name }).eq("id", id));
+  refresh();
+}
+
+/** Remove a department, only when nobody serves in it or wants to join it (otherwise people would quietly lose their place). */
+export async function deleteDepartment(fd: FormData) {
+  await requireFullAccess();
+  const db = getDb();
+  const id = str(fd, "department_id");
+  if (!id) return;
+  const serving = check(await db.from("people").select("id").eq("department_id", id).limit(1)) as unknown[];
+  const interested = check(await db.from("people").select("id").eq("interest_department_id", id).limit(1)) as unknown[];
+  if (serving.length || interested.length) return;
+  check(await db.from("departments").delete().eq("id", id));
+  refresh();
+}
