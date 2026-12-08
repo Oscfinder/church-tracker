@@ -10,6 +10,10 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-10: User guide
+- **What changed:** `docs/user-guide.md`, a plain-language guide for the church's users: signing in and passwords, roles, the stages, every page for pastors, ministers and the pastoral team (Dashboard, First Timers, People, Check-in with submitted attendance, Follow-ups with Missed service, Cells & Groups with Departments and Fellowships, Birthdays, Reports, Oversight, Users), a section for leaders, the emails the app sends, and common questions. There is a blank line near the top for the app's web address.
+- **Tested:** read against the code for names, tabs, rules (overdue after 3 days, 14 days stale, 5 per virtual cell, 60 minute reset links, 8 character passwords). **Not tested:** every instruction on the live site by following the guide step by step; the first-timer registration recording attendance at the chosen service was taken from the code, not run.
+
 ## 2026-12-09: Fellowships were missing from the real database; test data removed
 - **Problem found:** the four fellowships (Singles, Married, Men's, Women's) are fixed and are looked up by exact name when a first timer is registered, but they only ever came from the sample data (`seed.sql`, not on `main`). Your database had none, and the app has no screen to add them, so a first timer's fellowship follow-ups would have had no group and no leader.
 - **What changed:** the four were added to the live database (Singles Fellowship, Married Fellowship, Men's Fellowship, Women's Fellowship) and `supabase/schema.sql` now ends with an idempotent insert of them (only missing ones are added), so a fresh project gets them too. A fellowship's leader is set from Cells & Groups (Edit); its name cannot change.
