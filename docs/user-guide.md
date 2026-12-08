@@ -4,7 +4,7 @@
 
 Growth Tracker helps the church look after newcomers from their first visit until they are settled, and keeps a record of attendance, cells, groups and workers. This guide explains every part of it.
 
-Address of the app: **[ write the web address here ]**
+Address of the app: **https://church-tracker-zeta.vercel.app**
 
 ---
 
