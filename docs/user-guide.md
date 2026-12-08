@@ -130,7 +130,7 @@ Press a name to open their page.
 This is where Sunday attendance is taken.
 
 1. Choose the **service** from the drop-down (the newest is first). To make one, press **+ New service**, pick the date and type (for example "Sunday Service") and press **Create**.
-2. Tick each person who is **here**. Ticks are saved as you go (a small spinner shows while saving). Use the **search** box and the filters (stage, gender, marital status, department, cell, group) to find people, and **Only absent** to see who is not ticked yet.
+2. Tick each person who is **here**. Ticks are saved as you go (a small spinner shows while saving). Use the **search** box and the filters (stage, gender, marital status, department, cell, group) to find people, and **Not yet present** (next to **Everyone**) to see who is not ticked yet.
 3. To add someone who is new, use **Add first timer** on this page.
 4. **Delete** (next to the service chooser) removes a service and its attendance. It asks first. Use it only for a service created by mistake.
 
