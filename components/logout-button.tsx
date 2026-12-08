@@ -5,12 +5,13 @@ import { useFormStatus } from "react-dom";
 import { LogOut } from "lucide-react";
 import { logout } from "@/lib/auth-actions";
 import { btnGhost } from "@/components/ui";
+import { Spinner } from "@/components/spinner";
 
 function ConfirmButton() {
   const { pending } = useFormStatus();
   return (
     <button disabled={pending} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
-      {pending ? "Logging out…" : "Log out"}
+      {pending ? <><Spinner /> Logging out…</> : "Log out"}
     </button>
   );
 }

@@ -5,6 +5,7 @@ import { Pencil, X } from "lucide-react";
 import { updatePerson } from "@/lib/actions";
 import { MARITAL, type EditablePerson } from "@/lib/person-info";
 import { btn, btnGhost, field } from "@/components/ui";
+import { SubmitButton } from "@/components/spinner";
 import { FirstTimerFields, NameFields } from "@/components/person-fields";
 
 export type { EditablePerson };
@@ -28,7 +29,7 @@ export function EditPersonModal({ person, compact }: { person: EditablePerson; c
         onClick={(e) => { if (e.target === dialog.current) close(); }}
         className="m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
-        <form ref={form} action={updatePerson} onSubmit={close} className="space-y-3 p-5 text-left">
+        <form ref={form} action={async (fd) => { try { await updatePerson(fd); } finally { close(); } }} className="space-y-3 p-5 text-left">
           <input type="hidden" name="person_id" value={person.id} />
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-ink">Edit {person.full_name}</h2>
@@ -52,7 +53,7 @@ export function EditPersonModal({ person, compact }: { person: EditablePerson; c
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>
-            <button className={btn}>Save changes</button>
+            <SubmitButton className={btn}>Save changes</SubmitButton>
           </div>
           <p className="text-xs text-ink-3">Changing gender moves this person&apos;s Men&apos;s / Women&apos;s fellowship follow-up. Changing marital status moves or removes the Singles / Married one, unless it already has a logged contact.</p>
         </form>

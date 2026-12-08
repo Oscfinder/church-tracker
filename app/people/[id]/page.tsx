@@ -13,6 +13,7 @@ import { EditPersonModal } from "@/components/edit-person-modal";
 import { EmailNotices } from "@/components/email-notices";
 import { AGE_GROUP_LABEL, DECISION_LABEL, HOW_HEARD_LABEL, birthdayText, editablePerson } from "@/lib/person-info";
 import { Card, StageBadge, StatusPill, btnGhost, field } from "@/components/ui";
+import { SubmitButton } from "@/components/spinner";
 
 export default async function Profile({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
   const { id } = await params;
@@ -141,12 +142,12 @@ export default async function Profile({ params, searchParams }: { params: Promis
                         <option value="" disabled>Choose a department…</option>
                         {m.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                       </select>
-                      <button className={btnGhost}>Place in department</button>
+                      <SubmitButton className={btnGhost}>Place in department</SubmitButton>
                     </form>
                     {full && p.department_id && (
                       <form action={removeFromDepartment}>
                         <input type="hidden" name="person_id" value={p.id} />
-                        <button className={btnGhost}>Remove from department</button>
+                        <SubmitButton className={btnGhost}>Remove from department</SubmitButton>
                       </form>
                     )}
                   </>
@@ -166,7 +167,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                     <option value="">Not assigned</option>
                     {m.homeCells.map((c) => <option key={c.id} value={c.id}>{c.name}{c.leader_name ? ` (${c.leader_name})` : ""}</option>)}
                   </select>
-                  <button className={btnGhost}>Save home cell</button>
+                  <SubmitButton className={btnGhost}>Save home cell</SubmitButton>
                 </form>
               )}
               {!isMember && (
@@ -180,7 +181,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                     return <option key={c.id} value={c.id} disabled={n >= CELL_SIZE && c.id !== p.cell_id}>{c.name} ({n}/{CELL_SIZE}){n >= CELL_SIZE && c.id !== p.cell_id ? " full" : ""}</option>;
                   })}
                 </select>
-                <button className={btnGhost}>Save cell</button>
+                <SubmitButton className={btnGhost}>Save cell</SubmitButton>
               </form>
               )}
               <form action={assignGroup} className="space-y-2">
@@ -190,7 +191,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                   <option value="">Not assigned</option>
                   {m.homogeneous.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
-                <button className={btnGhost}>Save group</button>
+                <SubmitButton className={btnGhost}>Save group</SubmitButton>
               </form>
               {p.role !== "pastor" && p.role !== "minister" && (
                 <form action={setInterestDepartment} className="space-y-2">
@@ -200,7 +201,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                     <option value="">None yet</option>
                     {m.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
-                  <button className={btnGhost}>Save</button>
+                  <SubmitButton className={btnGhost}>Save</SubmitButton>
                 </form>
               )}
             </div>

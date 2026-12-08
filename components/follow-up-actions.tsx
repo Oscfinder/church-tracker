@@ -5,6 +5,7 @@ import { Check, Home, MessageCircle, MessageSquare, Phone, X } from "lucide-reac
 import { logContact, logMissedContact, markIntegrated } from "@/lib/actions";
 import { btnGhost, field } from "@/components/ui";
 import type { ContactMethod, FollowUpStatus } from "@/lib/types";
+import { Spinner } from "@/components/spinner";
 
 const METHODS: { v: ContactMethod; l: string; Icon: typeof Phone }[] = [
   { v: "call", l: "Call", Icon: Phone },
@@ -63,7 +64,7 @@ function LogDialog({ id, who, onClose, onSave }: { id: string; who?: string; onC
         <div className="flex justify-end gap-2">
           <button type="button" className={btnGhost} onClick={() => ref.current?.close()}>Cancel</button>
           <button disabled={pending} className="inline-flex items-center justify-center rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
-            {pending ? "Saving…" : "Save contact"}
+            {pending ? <><Spinner /> Saving…</> : "Save contact"}
           </button>
         </div>
       </form>
@@ -85,7 +86,7 @@ export function FollowUpActions({ id, status, disabled, who }: { id: string; sta
       <button type="button" disabled={disabled || pending} title="Mark as integrated"
         onClick={() => start(async () => { await markIntegrated(id); })}
         className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-900 hover:bg-green-100 disabled:opacity-50">
-        <Check size={12} aria-hidden /> Mark integrated
+        {pending ? <Spinner size={12} /> : <Check size={12} aria-hidden />} {pending ? "Saving…" : "Mark integrated"}
       </button>
       {open && <LogDialog id={id} who={who} onClose={() => setOpen(false)} onSave={(m, n) => logContact(id, m, n)} />}
     </div>

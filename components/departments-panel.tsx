@@ -1,19 +1,9 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
 import { Plus } from "lucide-react";
 import { createDepartment, deleteDepartment, renameDepartment } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
-
-/** Greyed out and unclickable while its form is being saved, so a department cannot be added twice. */
-function AddButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button disabled={pending} aria-busy={pending} className={`${btn} min-h-11 disabled:cursor-not-allowed disabled:opacity-50 disabled:blur-[1px]`}>
-      <Plus size={15} aria-hidden /> {pending ? "Adding…" : "Add department"}
-    </button>
-  );
-}
+import { SubmitButton } from "@/components/spinner";
 
 export type DepartmentRow = { id: string; name: string; serving: number; interested: number };
 
@@ -26,7 +16,7 @@ export function DepartmentsPanel({ rows }: { rows: DepartmentRow[] }) {
           <label htmlFor="dept_new" className="mb-1 block text-xs font-medium text-ink-3">New department</label>
           <input id="dept_new" name="name" required maxLength={60} placeholder="For example Ushering" className={field} />
         </div>
-        <AddButton />
+        <SubmitButton className={`${btn} min-h-11`} pendingLabel="Adding…"><Plus size={15} aria-hidden /> Add department</SubmitButton>
       </form>
       {rows.length === 0 ? (
         <p className="border-t border-line px-4 py-6 text-sm text-ink-3">No departments yet. Add the ones your church has: workers and ministers are placed in them.</p>
@@ -39,12 +29,12 @@ export function DepartmentsPanel({ rows }: { rows: DepartmentRow[] }) {
                 <form action={renameDepartment} className="flex min-w-0 flex-1 basis-64 items-center gap-2">
                   <input type="hidden" name="department_id" value={d.id} />
                   <input name="name" defaultValue={d.name} required maxLength={60} aria-label={`Name of ${d.name}`} className={`${field} !py-1.5`} />
-                  <button className={`${btnGhost} !px-3 !py-1.5 text-xs`}>Rename</button>
+                  <SubmitButton className={`${btnGhost} !px-3 !py-1.5 text-xs`}>Rename</SubmitButton>
                 </form>
                 <span className="text-xs text-ink-3">{d.serving} serving{d.interested ? `, ${d.interested} want to join` : ""}</span>
                 <form action={deleteDepartment} onSubmit={(e) => { if (!window.confirm(`Remove the ${d.name} department?`)) e.preventDefault(); }}>
                   <input type="hidden" name="department_id" value={d.id} />
-                  <button disabled={inUse} title={inUse ? "People are in this department or want to join it" : undefined} className={`${btnGhost} !px-3 !py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50`}>Remove</button>
+                  <SubmitButton disabled={inUse} pendingLabel="Removing…" title={inUse ? "People are in this department or want to join it" : undefined} className={`${btnGhost} !px-3 !py-1.5 text-xs`}>Remove</SubmitButton>
                 </form>
               </li>
             );

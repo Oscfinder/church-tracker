@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Spinner, useNav } from "@/components/spinner";
 import { Search } from "lucide-react";
 import { field } from "@/components/ui";
 
@@ -20,7 +20,7 @@ const url = (basePath: string, p: OversightParams) => {
 
 /** Group type and leader search. Both stay in the address along with the period, so a filtered view can be bookmarked or shared. */
 export function OversightFilters({ params, types, leaders = [], basePath = "/oversight" }: { params: OversightParams; types: { value: string; label: string }[]; leaders?: { name: string; label: string }[]; basePath?: string }) {
-  const router = useRouter();
+  const router = useNav();
   const [q, setQ] = useState(params.q);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -34,6 +34,7 @@ export function OversightFilters({ params, types, leaders = [], basePath = "/ove
 
   return (
     <div className="flex flex-wrap items-center gap-3">
+      {router.pending && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-ink-3"><Spinner /> Loading…</span>}
       <select aria-label="Group type" value={params.type} onChange={(e) => router.push(url(basePath, { ...params, type: e.target.value }))} className={`${field} min-w-[13rem] flex-1`}>
         <option value="">All group types</option>
         {types.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

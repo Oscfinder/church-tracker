@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { Pencil, X } from "lucide-react";
 import { editGroup } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
+import { SubmitButton } from "@/components/spinner";
 import { LEADER_GROUPS, type Leader } from "@/components/add-group-modal";
 import { withUnits } from "@/lib/leader-label";
 
@@ -34,7 +35,7 @@ export function EditGroupModal({ group, leaders, compact }: { group: EditableGro
         onClick={(e) => { if (e.target === dialog.current) close(); }}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
-        <form ref={form} action={editGroup} onSubmit={close} className="space-y-3 p-5 text-left">
+        <form ref={form} action={async (fd) => { try { await editGroup(fd); } finally { close(); } }} className="space-y-3 p-5 text-left">
           <input type="hidden" name="group_id" value={group.id} />
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-ink">Edit {group.name}</h2>
@@ -58,7 +59,7 @@ export function EditGroupModal({ group, leaders, compact }: { group: EditableGro
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>
-            <button className={btn}>Save changes</button>
+            <SubmitButton className={btn}>Save changes</SubmitButton>
           </div>
         </form>
       </dialog>

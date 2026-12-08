@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { createGroup } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
+import { SubmitButton } from "@/components/spinner";
 import { withUnits } from "@/lib/leader-label";
 
 const KINDS = [
@@ -41,7 +42,7 @@ export function AddGroupModal({ leaders }: { leaders: Leader[] }) {
         onClick={(e) => { if (e.target === dialog.current) close(); }}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
-        <form ref={form} action={createGroup} onSubmit={close} className="space-y-3 p-5">
+        <form ref={form} action={async (fd) => { try { await createGroup(fd); } finally { close(); } }} className="space-y-3 p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-ink">Add a cell or group</h2>
             <button type="button" onClick={close} aria-label="Close" className="rounded p-1 text-ink-3 hover:bg-background"><X size={16} /></button>
@@ -65,7 +66,7 @@ export function AddGroupModal({ leaders }: { leaders: Leader[] }) {
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>
-            <button className={btn}>Add</button>
+            <SubmitButton className={btn} pendingLabel="Adding…">Add</SubmitButton>
           </div>
         </form>
       </dialog>

@@ -3,6 +3,7 @@
 import { CheckCheck, RotateCcw } from "lucide-react";
 import { reopenAttendance, submitAttendance } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
+import { SubmitButton } from "@/components/spinner";
 
 /** A leader's Submit attendance button for one cell. Submitting is final for them, so it asks first. */
 export function SubmitAttendanceButton({ cellId, serviceId, cellName, forLeader }: { cellId: string; serviceId: string; cellName: string; forLeader?: string | null | false }) {
@@ -18,7 +19,7 @@ export function SubmitAttendanceButton({ cellId, serviceId, cellName, forLeader 
       }}>
       <input type="hidden" name="cell_id" value={cellId} />
       <input type="hidden" name="service_id" value={serviceId} />
-      <button className={`${onBehalf ? btnGhost : btn} !px-3 !py-1.5`}><CheckCheck size={14} aria-hidden /> {onBehalf ? "Submit for leader" : "Submit attendance"}</button>
+      <SubmitButton className={`${onBehalf ? btnGhost : btn} !px-3 !py-1.5`} pendingLabel="Submitting…"><CheckCheck size={14} aria-hidden /> {onBehalf ? "Submit for leader" : "Submit attendance"}</SubmitButton>
     </form>
   );
 }
@@ -31,7 +32,7 @@ export function ReopenAttendanceButton({ cellId, serviceId, cellName }: { cellId
       <input type="hidden" name="cell_id" value={cellId} />
       <input type="hidden" name="service_id" value={serviceId} />
       <input type="text" name="reason" maxLength={300} placeholder="Reason (optional)" aria-label={`Reason for re-opening ${cellName}`} className={`${field} !w-48 !py-1.5 text-xs`} />
-      <button className={`${btnGhost} !px-2.5 !py-1.5 text-xs`}><RotateCcw size={12} aria-hidden /> Re-open</button>
+      <SubmitButton className={`${btnGhost} !px-2.5 !py-1.5 text-xs`} pendingLabel="Re-opening…"><RotateCcw size={12} aria-hidden /> Re-open</SubmitButton>
     </form>
   );
 }

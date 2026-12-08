@@ -10,6 +10,7 @@ import { MISSED_OVERDUE_DAYS, openItems } from "@/lib/missed-service";
 import { loadAuthors } from "@/lib/users";
 import { fmtShort } from "@/lib/dates";
 import { Card, Empty, PageHeader, PersonLink, Stat, StageBadge, StatusPill, btn, field, td, tdSn, th } from "@/components/ui";
+import { SubmitButton } from "@/components/spinner";
 
 const KIND_LABEL: Record<Group["kind"], string> = { cell: "Virtual cell", home_cell: "Home cell", homogeneous: "Homogeneous group", fellowship: "Fellowship" };
 const KIND_ORDER: Group["kind"][] = ["cell", "home_cell", "homogeneous", "fellowship"];
@@ -83,7 +84,7 @@ export default async function MyPeople() {
                               <option value="" disabled>Choose a department…</option>
                               {m.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                             </select>
-                            <button className={`${btn} !px-3 !py-1.5`}>Place</button>
+                            <SubmitButton className={`${btn} !px-3 !py-1.5`}>Place</SubmitButton>
                           </form>
                         </td>
                       </tr>

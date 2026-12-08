@@ -5,6 +5,7 @@ import { UserPlus, X } from "lucide-react";
 import { registerFirstTimer } from "@/lib/actions";
 import { MARITAL } from "@/lib/person-info";
 import { btn, btnGhost, field } from "@/components/ui";
+import { SubmitButton } from "@/components/spinner";
 import { FirstTimerFields, NameFields } from "@/components/person-fields";
 
 export type ServiceOption = { id: string; label: string };
@@ -28,7 +29,7 @@ export function AddFirstTimerModal({ services, defaultServiceId, returnTo = "fir
         onClick={(e) => { if (e.target === dialog.current) close(); }}
         className="m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
-        <form ref={form} action={registerFirstTimer} onSubmit={close} className="space-y-3 p-5">
+        <form ref={form} action={async (fd) => { try { await registerFirstTimer(fd); } finally { close(); } }} className="space-y-3 p-5">
           <input type="hidden" name="return_to" value={returnTo} />
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-ink">Register a first timer</h2>
@@ -60,7 +61,7 @@ export function AddFirstTimerModal({ services, defaultServiceId, returnTo = "fir
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>
-            <button className={btn}>Register</button>
+            <SubmitButton className={btn} pendingLabel="Registering…">Register</SubmitButton>
           </div>
           <p className="text-xs text-ink-3">Pastoral Care gets them first, then the cell leader, group leader and fellowships. Singles and Married fellowships are only for people who are Single or Married.</p>
         </form>

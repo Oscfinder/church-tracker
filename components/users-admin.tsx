@@ -6,6 +6,7 @@ import { changeUserRole, createLogin, resetPassword, setUserActive } from "@/lib
 import { MIN_PASSWORD } from "@/lib/auth-types";
 import { MARITAL } from "@/lib/person-info";
 import { btn, btnGhost, field } from "@/components/ui";
+import { Spinner, SubmitButton } from "@/components/spinner";
 
 const MODAL = "m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40";
 const ROLE_OPTIONS = [
@@ -82,7 +83,7 @@ function CreateForm({ people, onDone, canMakeAdmin }: { people: PersonChoice[]; 
       <Result error={state.error} ok={state.ok} />
       <div className="flex justify-end gap-2 pt-1">
         <button type="button" className={btnGhost} onClick={onDone}>{state.ok ? "Close" : "Cancel"}</button>
-        {!state.ok && <button disabled={pending} className={btn}>{pending ? "Creating…" : "Create login"}</button>}
+        {!state.ok && <button disabled={pending} className={btn}>{pending ? <><Spinner /> Creating…</> : "Create login"}</button>}
       </div>
     </form>
   );
@@ -118,7 +119,7 @@ function ResetForm({ userId, name, onDone }: { userId: string; name: string; onD
       <Result error={state.error} ok={state.ok} />
       <div className="flex justify-end gap-2 pt-1">
         <button type="button" className={btnGhost} onClick={onDone}>{state.ok ? "Close" : "Cancel"}</button>
-        {!state.ok && <button disabled={pending} className={btn}>{pending ? "Saving…" : "Reset password"}</button>}
+        {!state.ok && <button disabled={pending} className={btn}>{pending ? <><Spinner /> Saving…</> : "Reset password"}</button>}
       </div>
     </form>
   );
@@ -149,7 +150,7 @@ export function RoleChanger({ userId, name, role, canMakeAdmin }: { userId: stri
       <select name="role" value={choice} onChange={(e) => setChoice(e.target.value)} aria-label={`Role for ${name}`} className={`${field} !w-auto !py-1 text-xs`}>
         {ROLE_OPTIONS.filter((r) => canMakeAdmin || r.v !== "admin").map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
       </select>
-      <button disabled={choice === role} className={`${btnGhost} !px-2.5 !py-1 text-xs`}>Change role</button>
+      <SubmitButton disabled={choice === role} className={`${btnGhost} !px-2.5 !py-1 text-xs`}>Change role</SubmitButton>
     </form>
   );
 }
@@ -162,9 +163,9 @@ export function ActiveToggle({ userId, name, active, isSelf }: { userId: string;
       onSubmit={(e) => { if (active && !window.confirm(`Deactivate ${name}? They will not be able to log in until you reactivate them.`)) e.preventDefault(); }}>
       <input type="hidden" name="user_id" value={userId} />
       <input type="hidden" name="active" value={active ? "0" : "1"} />
-      <button className={`${btnGhost} !px-2.5 !py-1 text-xs ${active ? "text-red-700" : "text-green-800"}`}>
+      <SubmitButton className={`${btnGhost} !px-2.5 !py-1 text-xs ${active ? "text-red-700" : "text-green-800"}`}>
         {active ? <><UserX size={12} aria-hidden /> Deactivate</> : <><UserCheck size={12} aria-hidden /> Reactivate</>}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

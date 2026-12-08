@@ -4,6 +4,7 @@ import { useState } from "react";
 import { setRole } from "@/lib/actions";
 import { btn, field } from "@/components/ui";
 import type { Department, Role } from "@/lib/types";
+import { SubmitButton } from "@/components/spinner";
 
 const ROLES: { v: Role; l: string }[] = [
   { v: "attendee", l: "Attendee (stage follows attendance)" },
@@ -27,7 +28,7 @@ export function RoleForm({ personId, role: initial, departmentId, departments }:
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       )}
-      <button className={btn}>Save role</button>
+      <SubmitButton className={btn}>Save role</SubmitButton>
     </form>
   );
 }

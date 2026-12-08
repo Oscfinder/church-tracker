@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Mail } from "lucide-react";
 import { requestPasswordReset } from "@/lib/password-reset-actions";
 import { btn, field } from "@/components/ui";
+import { Spinner } from "@/components/spinner";
 
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(requestPasswordReset, {});
@@ -29,7 +30,7 @@ export function ForgotPasswordForm() {
             <a href={state.link} className="mt-1 block break-all text-xs font-medium underline">{state.link}</a>
           </div>
         )}
-        <button disabled={pending} className={`${btn} w-full`}><Mail size={15} aria-hidden /> {pending ? "Sending…" : "Send reset link"}</button>
+        <button disabled={pending} className={`${btn} w-full`}>{pending ? <Spinner /> : <Mail size={15} aria-hidden />} {pending ? "Sending…" : "Send reset link"}</button>
       </form>
       <p className="text-center text-sm"><Link href="/login" className="inline-flex items-center gap-1 font-medium text-ink-3 hover:text-ink"><ArrowLeft size={14} /> Back to sign in</Link></p>
     </div>

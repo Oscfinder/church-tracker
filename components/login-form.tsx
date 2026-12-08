@@ -7,6 +7,7 @@ import { login } from "@/lib/auth-actions";
 import { Brand } from "@/components/brand";
 import { btn, field } from "@/components/ui";
 import { PasswordInput } from "@/components/password-input";
+import { Spinner } from "@/components/spinner";
 
 /** Email and password sign-in. */
 export function LoginForm({ notice }: { notice?: string }) {
@@ -33,7 +34,7 @@ export function LoginForm({ notice }: { notice?: string }) {
         </div>
         {notice && <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">{notice}</p>}
         {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{state.error}</p>}
-        <button disabled={pending} className={`${btn} w-full`}><LogIn size={15} aria-hidden /> {pending ? "Signing in…" : "Sign in"}</button>
+        <button disabled={pending} className={`${btn} w-full`}>{pending ? <Spinner /> : <LogIn size={15} aria-hidden />} {pending ? "Signing in…" : "Sign in"}</button>
       </form>
       <p className="text-center text-sm"><Link href="/forgot-password" className="font-medium text-ink-3 hover:text-ink">Forgot your password?</Link></p>
     </div>

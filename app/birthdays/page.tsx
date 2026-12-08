@@ -6,6 +6,7 @@ import { BIRTHDAY_ROLES, BIRTHDAY_TABS, DEFAULT_BIRTHDAY_ROLE, DEFAULT_BIRTHDAY_
 import { fmtShort } from "@/lib/dates";
 import { ExportLinks } from "../reports/parts";
 import { Card, Empty, PageHeader, PersonLink, btnGhost, field, td, tdSn, th } from "@/components/ui";
+import { LinkSpinner } from "@/components/spinner";
 
 export const metadata = { title: "Birthdays | Church Growth Tracker" };
 
@@ -52,7 +53,7 @@ export default async function Birthdays({ searchParams }: { searchParams: Promis
           return (
             <Link key={t.key} href={`/birthdays${query({ tab: t.key })}`} role="tab" aria-selected={on}
               className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${on ? "border-brand text-brand" : "border-transparent text-ink-3 hover:text-ink"}`}>
-              {t.label}
+              {t.label}<LinkSpinner />
               <span className="num rounded-full bg-background px-2 py-0.5 text-xs text-ink-2">{counts[t.key]}</span>
             </Link>
           );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Spinner, useNav } from "@/components/spinner";
 import { CalendarRange } from "lucide-react";
 import { btn, field } from "@/components/ui";
 
@@ -15,7 +15,7 @@ type Option = { key: string; label: string };
 export function PeriodFilter({ options, current, from, to, max, basePath = "/reports", extra = {} }: {
   options: Option[]; current: string; from: string; to: string; max: string; basePath?: string; extra?: Record<string, string>;
 }) {
-  const router = useRouter();
+  const router = useNav();
   const [start, setStart] = useState(from);
   const [end, setEnd] = useState(to);
   const isCustom = current === "custom";
@@ -46,7 +46,7 @@ export function PeriodFilter({ options, current, from, to, max, basePath = "/rep
           <label htmlFor="to" className="mb-1 block text-xs font-medium text-ink-3">To</label>
           <input id="to" type="date" value={end} max={max} onChange={(e) => setEnd(e.target.value)} className={`${field} !w-auto`} />
         </div>
-        <button className={btn} disabled={invalid}>Apply</button>
+        <button className={btn} disabled={invalid || router.pending}>{router.pending ? <><Spinner /> Loading…</> : "Apply"}</button>
         {start && end && start > end && <p className="basis-full text-xs font-medium text-amber-800">The From date must be on or before the To date.</p>}
       </form>
     </div>

@@ -5,6 +5,7 @@ import { Search, SlidersHorizontal, X } from "lucide-react";
 import { toggleAttendance } from "@/lib/actions";
 import { STAGES, type Stage } from "@/lib/compute";
 import { StageBadge, field, td, tdSn, th } from "@/components/ui";
+import { Spinner } from "@/components/spinner";
 
 export type CheckInRow = {
   id: string; name: string; phone: string | null; stageLabel: string; present: boolean;
@@ -27,6 +28,7 @@ export function CheckInList({ serviceId, rows }: { serviceId: string; rows: Chec
   const [f, setF] = useState<Filters>(EMPTY);
   const [present, setPresent] = useState(() => new Set(rows.filter((r) => r.present).map((r) => r.id)));
   const [, start] = useTransition();
+  const [saving, setSaving] = useState<Set<string>>(() => new Set()); // rows whose tick is still being saved
 
   const options = useMemo(() => ({
     dept: distinct(rows.map((r) => r.dept)),
@@ -52,7 +54,11 @@ export function CheckInList({ serviceId, rows }: { serviceId: string; rows: Chec
     if (lockedIds.has(id)) return; // submitted: read-only (the server refuses it too)
     const now = !present.has(id);
     setPresent((s) => { const n = new Set(s); if (now) n.add(id); else n.delete(id); return n; });
-    start(async () => { await toggleAttendance(serviceId, id, now); });
+    setSaving((s) => new Set(s).add(id));
+    start(async () => {
+      try { await toggleAttendance(serviceId, id, now); }
+      finally { setSaving((s) => { const n = new Set(s); n.delete(id); return n; }); }
+    });
   }
 
   const selectCls = (active: boolean) =>
@@ -138,6 +144,7 @@ export function CheckInList({ serviceId, rows }: { serviceId: string; rows: Chec
                     <input type="checkbox" className="size-4 disabled:cursor-not-allowed" aria-label={locked ? `${r.name}: attendance submitted (read-only)` : `Mark ${r.name} present`} checked={here} disabled={locked}
                       title={locked ? "Attendance was submitted for this cell. A pastor can re-open it." : undefined}
                       onClick={(e) => e.stopPropagation()} onChange={() => toggle(r.id)} />
+                    {saving.has(r.id) && <span role="status" aria-label="Saving" className="ml-1.5 inline-block align-middle text-ink-3"><Spinner size={12} /></span>}
                   </td>
                   <td className={tdSn}>{i + 1}</td>
                   <td className={td}><span className="font-medium text-ink">{r.name}</span>{r.phone && <span className="ml-2 whitespace-nowrap text-xs text-ink-3">{r.phone}</span>}</td>

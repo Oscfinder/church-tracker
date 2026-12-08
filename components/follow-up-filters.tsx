@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { field } from "@/components/ui";
+import { LinkSpinner, Spinner, useNav } from "@/components/spinner";
 
 type Opt = { value: string; label: string };
 export type Params = { tab: string; type: string; leader: string; q: string; group: string };
@@ -30,7 +30,7 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
   groups: Opt[];    // the leader's own groups: shown to a leader who leads more than one
   groupLabel: string | null;
 }) {
-  const router = useRouter();
+  const router = useNav();
   const [q, setQ] = useState(params.q);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -62,7 +62,7 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
           return (
             <Link key={t.key} href={href({ ...params, tab: t.key })} role="tab" aria-selected={on}
               className={`-mb-px flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${on ? "border-brand text-brand" : "border-transparent text-ink-3 hover:text-ink"}`}>
-              {t.label}
+              {t.label}<LinkSpinner />
               <span className="num rounded-full bg-background px-2 py-0.5 text-xs text-ink-2">{t.n}</span>
               {t.badge > 0 && <span className="num rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">{t.badge} overdue</span>}
             </Link>
@@ -71,6 +71,7 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
+        {router.pending && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-ink-3"><Spinner /> Loading…</span>}
         {showType && (
           <select aria-label="Responsible group" value={params.type} onChange={(e) => go({ type: e.target.value })} className={`${field} ${ctl}`}>
             <option value="">All responsible groups</option>
