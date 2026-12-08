@@ -11,6 +11,7 @@ import type { FollowUpStatus, Group } from "@/lib/types";
 import { FollowUpActions } from "@/components/follow-up-actions";
 import { EditGroupModal } from "@/components/edit-group-modal";
 import { Card, Empty, PersonLink, StageBadge, Stat, StatusPill, td, tdSn, th } from "@/components/ui";
+import { PagedTable } from "@/components/paged-table";
 
 const KIND_LABEL: Record<Group["kind"], string> = {
   cell: "Virtual cell", home_cell: "Home cell", homogeneous: "Homogeneous group", fellowship: "Fellowship",
@@ -55,13 +56,10 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
       <Card className="!p-0">
         {members.length === 0 ? <Empty>No members yet.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Phone</th><th className={th}>Stage</th>
                 <th className={th}>Department</th><th className={th}>Visits</th><th className={th}>Last seen</th><th className={th}>Follow-up</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {members.map((p, i) => {
+              </tr></thead>} rows={members.map((p, i) => {
                   const st = statusByPerson.get(p.id);
                   return (
                     <tr key={p.id} className="hover:bg-background/60">
@@ -75,9 +73,7 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
                       <td className={td}>{st ? <StatusPill status={st} /> : <span className="text-ink-3">{"–"}</span>}</td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
+                })} />
           </div>
         )}
       </Card>
@@ -86,12 +82,9 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
       <Card className="!p-0">
         {open.length === 0 ? <Empty>No open follow-ups for this group.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Person</th><th className={th}>Waiting</th><th className={th}>Status</th><th className={th}>Actions</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {open.map((f, i) => (
+              </tr></thead>} rows={open.map((f, i) => (
                   <tr key={f.id} className={f.overdue ? "bg-red-50/50" : "hover:bg-background/60"}>
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}>
@@ -102,9 +95,7 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
                     <td className={td}><StatusPill status={f.status} /></td>
                     <td className={td}><FollowUpActions id={f.id} status={f.status} who={f.person.full_name} /></td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
       </Card>

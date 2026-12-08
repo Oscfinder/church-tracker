@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { td, tdSn, th } from "@/components/ui";
 import { EditGroupModal } from "@/components/edit-group-modal";
 import type { Leader } from "@/components/add-group-modal";
+import { PagedTable } from "@/components/paged-table";
 
 export type GroupRow = {
   id: string; name: string; kind: "cell" | "home_cell" | "homogeneous" | "fellowship"; leader: string | null; memberCount: number;
@@ -18,13 +19,10 @@ export function GroupTable({ rows, empty, leaders }: { rows: GroupRow[]; empty: 
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line"><tr>
+      <PagedTable label="cells and groups" tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
           <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Leader</th>
           <th className={th}>Members</th><th className={th}>First timers integrated</th><th className={th}>Actions</th>
-        </tr></thead>
-        <tbody className="divide-y divide-line">
-          {rows.map((r, i) => (
+        </tr></thead>} rows={rows.length === 0 ? [<tr key="empty"><td colSpan={6} className="py-8 text-center text-sm text-ink-3">{empty}</td></tr>] : rows.map((r, i) => (
             <tr key={r.id} onClick={() => router.push(`/groups/${r.id}`)} className="cursor-pointer hover:bg-background/60">
               <td className={tdSn}>{i + 1}</td>
               <td className={td}>
@@ -42,10 +40,7 @@ export function GroupTable({ rows, empty, leaders }: { rows: GroupRow[]; empty: 
                 </div>
               </td>
             </tr>
-          ))}
-          {rows.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-sm text-ink-3">{empty}</td></tr>}
-        </tbody>
-      </table>
+          ))} />
     </div>
   );
 }

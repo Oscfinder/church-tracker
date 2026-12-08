@@ -12,6 +12,7 @@ import { MISSED_OVERDUE_DAYS, openItems, type MissedItem } from "@/lib/missed-se
 import { FollowUpFilters } from "@/components/follow-up-filters";
 import { unitsText, withUnits } from "@/lib/leader-label";
 import { Card, Empty, PageHeader, PersonLink, StatusPill, td, tdSn, th } from "@/components/ui";
+import { PagedTable } from "@/components/paged-table";
 
 // type, leader, q and group are filters; tab picks the stage. status/touchpoint/overdue links from before still land somewhere sensible.
 type SP = { tab?: string; type?: string; leader?: string; q?: string; group?: string; status?: string; touchpoint?: string };
@@ -114,12 +115,9 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
           </Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Person</th><th className={th}>Responsible</th><th className={th}>{waitHeader}</th><th className={th}>Status</th><th className={th}>Actions</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((f, i) => {
+              </tr></thead>} rows={rows.map((f, i) => {
                   const over = isOverdue(f, m.today);
                   const last = f.logs[0]; // newest first
                   const since = daysSinceContact(f, m.today);
@@ -154,9 +152,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
+                })} />
           </div>
         )}
       </Card>

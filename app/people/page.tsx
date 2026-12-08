@@ -12,6 +12,7 @@ import { filterPeople } from "@/lib/people-list";
 import { AGE_GROUPS, HOW_HEARD, editablePerson } from "@/lib/person-info";
 import { ExportLinks } from "../reports/parts";
 import { Card, Empty, PageHeader, PersonLink, StageBadge, btnGhost, field, td, tdSn, th } from "@/components/ui";
+import { PagedTable } from "@/components/paged-table";
 
 export default async function People({ searchParams }: { searchParams: Promise<{ q?: string; stage?: string; added?: string; nohome?: string; notice?: string; branch?: string; age?: string; heard?: string }> }) {
   const { q = "", stage = "", added: addedId, nohome = "", notice, branch = "", age = "", heard = "" } = await searchParams;
@@ -80,13 +81,10 @@ export default async function People({ searchParams }: { searchParams: Promise<{
       <Card className="!p-0">
         {rows.length === 0 ? <Empty>No one matches.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th><th className={th}>Address</th><th className={th}>Department</th>
                 <th className={th}>Cell</th><th className={th}>Group</th><th className={th}>Visits</th><th className={th}>Last seen</th><th className={th}>Actions</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((p, i) => (
+              </tr></thead>} rows={rows.map((p, i) => (
                   <tr key={p.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}><PersonLink id={p.id} name={p.full_name} sub={p.phone} /></td>
@@ -101,9 +99,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
                     <td className={`${td} num text-ink-2`}>{p.lastSeen ? fmtShort(p.lastSeen) : "–"}</td>
                     <td className={td}><EditPersonModal compact person={editablePerson(p)} /></td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
       </Card>

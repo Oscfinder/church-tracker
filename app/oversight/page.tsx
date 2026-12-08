@@ -10,6 +10,7 @@ import { OversightFilters } from "@/components/oversight-filters";
 import { unitsText, withUnits } from "@/lib/leader-label";
 import { Card, Empty, PageHeader, Stat, td, tdSn, th } from "@/components/ui";
 import { ExportLinks, Hint, Note, pctText, span } from "../reports/parts";
+import { PagedTable } from "@/components/paged-table";
 
 type SP = { range?: string; from?: string; to?: string; type?: string; q?: string };
 const dash = "–";
@@ -110,15 +111,12 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
           </Empty>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Leader</th><th className={th}>Group(s)</th><th className={th}>People</th>
                 <th className={th}>Contacted</th><th className={th}>Integrated</th><th className={th}>Overdue</th>
                 <th className={th}>Last activity</th><th className={th}>Avg days to first contact</th><th className={th}>Integration rate</th>
                 <th className={th}>Missed service</th><th className={th}>Missed: contacted</th><th className={th}>Missed: overdue</th><th className={th}>Missed: returned</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((r, i) => (
+              </tr></thead>} rows={rows.map((r, i) => (
                   <tr key={r.id} className={r.overdue ? "bg-red-50/40" : "hover:bg-background/60"}>
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}>
@@ -153,9 +151,7 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
                       <td className={`${td} text-xs text-ink-3`} colSpan={10}>Home cell: attendance only, no follow-ups</td>
                     )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
         <div className="px-5 pb-4">
@@ -179,12 +175,9 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
                 : `All ${attendance.rows.filter((r) => r.status !== "no_people").length} cell and home cell leaders with people have submitted attendance.`}
             </p>
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-line"><tr>
+              <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                   <th className={th}>S/N</th><th className={th}>Leader</th><th className={th}>Group(s)</th><th className={th}>People</th><th className={th}>Present</th><th className={th}>Attendance</th>
-                </tr></thead>
-                <tbody className="divide-y divide-line">
-                  {attendance.rows.map((r, i) => (
+                </tr></thead>} rows={attendance.rows.map((r, i) => (
                     <tr key={r.id} className={r.status === "not_submitted" || r.status === "partial" ? "bg-red-50/40" : "hover:bg-background/60"}>
                       <td className={tdSn}>{i + 1}</td>
                       <td className={td}><Link href={`/oversight/${r.id}${pq ? `?${pq}` : ""}`} className="font-medium text-ink hover:text-brand hover:underline">{r.name}</Link></td>
@@ -209,9 +202,7 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
                         )}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  ))} />
             </div>
           </>
         )}

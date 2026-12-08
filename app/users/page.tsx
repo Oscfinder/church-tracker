@@ -6,6 +6,7 @@ import { listLogins, type LoginRow } from "@/lib/users";
 import { recentEmails, type EmailLogRow } from "@/lib/notices";
 import { ActiveToggle, CreateLoginModal, ResetPasswordModal, RoleChanger } from "@/components/users-admin";
 import { Card, Empty, PageHeader, td, tdSn, th } from "@/components/ui";
+import { PagedTable } from "@/components/paged-table";
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Never";
@@ -52,12 +53,9 @@ export default async function Users() {
         <Card className="!p-0">
           {logins.length === 0 ? <Empty>No logins yet.</Empty> : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-line"><tr>
+              <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                   <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Email</th><th className={th}>Role</th><th className={th}>Status</th><th className={th}>Last login</th><th className={th}>Actions</th>
-                </tr></thead>
-                <tbody className="divide-y divide-line">
-                  {logins.map((u, i) => (
+                </tr></thead>} rows={logins.map((u, i) => (
                     <tr key={u.id} className={`hover:bg-background/60 ${u.active ? "" : "bg-stone-50"}`}>
                       <td className={tdSn}>{i + 1}</td>
                       <td className={td}>
@@ -82,9 +80,7 @@ export default async function Users() {
                         </div>)}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  ))} />
             </div>
           )}
         </Card>
@@ -93,12 +89,9 @@ export default async function Users() {
       <Card className="!p-0">
         {emails.length === 0 ? <Empty>No emails yet. They are written here when someone is assigned to a leader&apos;s group or a first timer is registered.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>When</th><th className={th}>To</th><th className={th}>Subject</th><th className={th}>Type</th><th className={th}>Status</th><th className={th}>Note</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {emails.map((e, i) => (
+              </tr></thead>} rows={emails.map((e, i) => (
                   <tr key={e.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={`${td} num whitespace-nowrap text-ink-2`}>{when(e.created_at)}</td>
@@ -108,9 +101,7 @@ export default async function Users() {
                     <td className={td}><span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${EMAIL_STATUS[e.status].cls}`}>{EMAIL_STATUS[e.status].label}</span></td>
                     <td className={`${td} text-xs text-ink-3`}>{e.error ?? (e.reason ? EMAIL_REASON[e.reason] ?? e.reason : "")}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
       </Card>

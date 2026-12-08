@@ -7,6 +7,7 @@ import type { Stage } from "@/lib/compute";
 import { AddFirstTimerModal } from "@/components/add-first-timer-modal";
 import { EmailNotices } from "@/components/email-notices";
 import { Card, Empty, PageHeader, PersonLink, Progress, StageBadge, td, tdSn, th } from "@/components/ui";
+import { PagedTable } from "@/components/paged-table";
 
 const TABS: { key: string; label: string; stages: Stage[] }[] = [
   { key: "all", label: "All newcomers", stages: ["first_timer", "second_timer", "third_timer"] },
@@ -52,13 +53,10 @@ export default async function FirstTimers({ searchParams }: { searchParams: Prom
       <Card className="!p-0">
         {rows.length === 0 ? <Empty>No one here yet.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th><th className={th}>First visit</th>
                 <th className={th}>Visits</th><th className={th}>Integration progress</th><th className={th}>Wants to join</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((p, i) => (
+              </tr></thead>} rows={rows.map((p, i) => (
                   <tr key={p.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}><PersonLink id={p.id} name={p.full_name} sub={p.phone} /></td>
@@ -68,9 +66,7 @@ export default async function FirstTimers({ searchParams }: { searchParams: Prom
                     <td className={td}><Progress fus={m.followUpsByPerson.get(p.id) ?? []} /></td>
                     <td className={`${td} text-ink-2`}>{p.interestDeptName ?? "–"}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
       </Card>

@@ -6,6 +6,7 @@ import { toggleAttendance } from "@/lib/actions";
 import { STAGES, type Stage } from "@/lib/compute";
 import { StageBadge, field, td, tdSn, th } from "@/components/ui";
 import { Spinner } from "@/components/spinner";
+import { PagedTable } from "@/components/paged-table";
 
 export type CheckInRow = {
   id: string; name: string; phone: string | null; stageLabel: string; present: boolean;
@@ -125,17 +126,15 @@ export function CheckInList({ serviceId, rows }: { serviceId: string; rows: Chec
         )}
       </div>
 
-      <div className="max-h-[560px] overflow-auto rounded-lg border border-line">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 border-b border-line bg-surface">
+      <div className="overflow-hidden rounded-lg border border-line">
+        <PagedTable label="people" scrollClassName="max-h-[560px] overflow-auto" tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="sticky top-0 z-10 border-b border-line bg-surface">
             <tr>
               <th className={th}>Here</th><th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th>
               <th className={th}>Address</th><th className={th}>Department</th><th className={th}>Cell</th><th className={th}>Group</th>
               <th className={th}>Visits</th><th className={th}>Last seen</th>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {shown.map((r, i) => {
+          </thead>} rows={[
+            ...shown.map((r, i) => {
               const here = present.has(r.id);
               const locked = lockedIds.has(r.id);
               return (
@@ -157,12 +156,9 @@ export function CheckInList({ serviceId, rows }: { serviceId: string; rows: Chec
                   <td className={`${td} num whitespace-nowrap text-ink-2`}>{r.lastSeen}</td>
                 </tr>
               );
-            })}
-            {!shown.length && (
-              <tr><td colSpan={10} className="py-8 text-center text-sm text-ink-3">No one matches. Try clearing a filter, or use Add first timer above.</td></tr>
-            )}
-          </tbody>
-        </table>
+            }),
+            ...(!shown.length ? [<tr key="empty"><td colSpan={10} className="py-8 text-center text-sm text-ink-3">No one matches. Try clearing a filter, or use Add first timer above.</td></tr>] : []),
+          ]} />
       </div>
     </div>
   );

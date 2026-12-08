@@ -11,6 +11,7 @@ import type { ContactMethod } from "@/lib/types";
 import { PeriodFilter } from "@/components/period-filter";
 import { Card, Empty, PersonLink, Stat, StatusPill, td, tdSn, th } from "@/components/ui";
 import { Hint, Note, pctText, span } from "../../reports/parts";
+import { PagedTable } from "@/components/paged-table";
 
 type SP = { range?: string; from?: string; to?: string };
 const METHOD_LABEL: Record<ContactMethod, string> = { call: "Called", sms: "SMS sent", whatsapp: "WhatsApp", visit: "Visited" };
@@ -89,12 +90,9 @@ export default async function LeaderDetailPage({ params, searchParams }: { param
       <Card className="!p-0">
         {people.length === 0 ? <Empty>No one is in their groups yet.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Group</th><th className={th}>Stage</th><th className={th}>Follow-up</th><th className={th}>Last contact</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {people.map((p, i) => (
+              </tr></thead>} rows={people.map((p, i) => (
                   <tr key={`${p.group.id}-${p.id}`} className={p.overdue ? "bg-red-50/40" : "hover:bg-background/60"}>
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}><PersonLink id={p.id} name={p.name} sub={p.phone} /></td>
@@ -109,9 +107,7 @@ export default async function LeaderDetailPage({ params, searchParams }: { param
                         : <span className="text-xs text-ink-3">{p.lastSeen ? `Last seen ${fmtShort(p.lastSeen)}` : dash}</span>}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
         <div className="px-5 pb-4"><Note>Status and overdue are as of today. Overdue first.</Note></div>
@@ -121,12 +117,9 @@ export default async function LeaderDetailPage({ params, searchParams }: { param
       <Card className="!p-0">
         {d.logs.length === 0 ? <Empty>{x.tracksFollowUps ? "No contact is credited to them yet." : "Home cells have no follow-up contacts."}</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Date</th><th className={th}>Person</th><th className={th}>Group</th><th className={th}>How</th><th className={th}>Note</th><th className={th}>Logged by</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {d.logs.map((l, i) => (
+              </tr></thead>} rows={d.logs.map((l, i) => (
                   <tr key={l.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={`${td} num whitespace-nowrap text-ink-2`}>{fmtShort(l.date)}</td>
@@ -136,9 +129,7 @@ export default async function LeaderDetailPage({ params, searchParams }: { param
                     <td className={`${td} text-ink-2`}>{l.note ?? dash}</td>
                     <td className={`${td} text-xs`}>{l.credit === "author" ? <span className="font-medium text-ink-2">Them</span> : <span className="text-ink-3" title="Logged before authors were recorded">Not recorded (credited to the group&apos;s leader)</span>}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
         <div className="px-5 pb-4"><Note>The 15 newest contacts credited to them: the ones they logged, plus older ones with no recorded author on their groups&apos; follow-ups.{d.loggedByOthers > 0 && <> {d.loggedByOthers} contact{d.loggedByOthers === 1 ? "" : "s"} on their groups&apos; follow-ups {d.loggedByOthers === 1 ? "was" : "were"} logged by someone else (for example a pastor) and {d.loggedByOthers === 1 ? "is" : "are"} credited to that person.</>}</Note></div>

@@ -7,6 +7,7 @@ import { fmtShort } from "@/lib/dates";
 import { ExportLinks } from "../reports/parts";
 import { Card, Empty, PageHeader, PersonLink, btnGhost, field, td, tdSn, th } from "@/components/ui";
 import { LinkSpinner } from "@/components/spinner";
+import { PagedTable } from "@/components/paged-table";
 
 export const metadata = { title: "Birthdays | Church Growth Tracker" };
 
@@ -85,13 +86,10 @@ export default async function Birthdays({ searchParams }: { searchParams: Promis
       <Card className="!p-0">
         {rows.length === 0 ? <Empty>No birthdays in this tab.</Empty> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line"><tr>
+            <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Role</th><th className={th}>Department</th>
                 <th className={th}>Birthday</th><th className={th}>Turning</th><th className={th}>Phone</th><th className={th}>Email</th>
-              </tr></thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((r, i) => (
+              </tr></thead>} rows={rows.map((r, i) => (
                   <tr key={r.person.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}><PersonLink id={r.person.id} name={r.person.full_name} /></td>
@@ -102,9 +100,7 @@ export default async function Birthdays({ searchParams }: { searchParams: Promis
                     <td className={`${td} text-ink-2`}>{r.person.phone ?? "–"}</td>
                     <td className={`${td} text-ink-2`}>{r.person.email ?? "–"}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))} />
           </div>
         )}
       </Card>

@@ -6,20 +6,18 @@ import { Card, Empty, PageHeader, Stat, td, tdSn, th } from "@/components/ui";
 import { BarList, Delta, ExportLinks, Hint, Note, pctText, span } from "./parts";
 import { DropOff, PeopleBreakdown, Workforce } from "./sections";
 import { PeriodFilter } from "@/components/period-filter";
+import { PagedTable } from "@/components/paged-table";
 
 type SP = { range?: string; from?: string; to?: string };
 
 function FuTable({ rows, showLeader, nameLabel }: { rows: FuRow[]; showLeader?: boolean; nameLabel: string }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line"><tr>
+      <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
           <th className={th}>S/N</th><th className={th}>{nameLabel}</th>{showLeader && <th className={th}>Leader</th>}
           <th className={th}>Started</th><th className={th}>Contacts made</th><th className={th}>Integrated</th>
           <th className={th}>Overdue</th><th className={th}>Avg days to first contact</th>
-        </tr></thead>
-        <tbody className="divide-y divide-line">
-          {rows.map((r, i) => (
+        </tr></thead>} rows={rows.map((r, i) => (
             <tr key={r.key} className="hover:bg-background/60">
               <td className={tdSn}>{i + 1}</td>
               <td className={`${td} font-medium`}>{r.name}</td>
@@ -30,9 +28,7 @@ function FuTable({ rows, showLeader, nameLabel }: { rows: FuRow[]; showLeader?: 
               <td className={`${td} num ${r.overdue ? "font-semibold text-red-700" : ""}`}>{r.overdue}</td>
               <td className={`${td} num text-ink-2`}>{r.avgFirst === null ? "–" : r.avgFirst}</td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          ))} />
     </div>
   );
 }
@@ -137,13 +133,10 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             <Card title={`Cohorts: first visit ${unit}`} className="!p-0" action={<ExportLinks table="cohorts" qs={qs} />}>
               {cohortTotal === 0 ? <Empty>No first timers in this period.</Empty> : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="border-b border-line"><tr>
+                  <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                       <th className={th}>S/N</th><th className={th}>{unit === "week" ? "Week of" : "Month"}</th>
                       <th className={`${th} text-right`}>Came</th><th className={`${th} text-right`}>Returned</th><th className={`${th} text-right`}>Became members</th>
-                    </tr></thead>
-                    <tbody className="divide-y divide-line">
-                      {R.cohortRows.map((c, i) => (
+                    </tr></thead>} rows={R.cohortRows.map((c, i) => (
                         <tr key={c.label + i} className="hover:bg-background/60">
                           <td className={tdSn}>{i + 1}</td>
                           <td className={td}>{c.label}</td>
@@ -151,9 +144,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
                           <td className={`${td} num text-right`}>{c.returned} <span className="text-ink-3">({pctText(c.came ? Math.round((c.returned / c.came) * 100) : null)})</span></td>
                           <td className={`${td} num text-right`}>{c.members} <span className="text-ink-3">({pctText(c.came ? Math.round((c.members / c.came) * 100) : null)})</span></td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      ))} />
                 </div>
               )}
               <div className="px-5 pb-4"><Note>People grouped by when they first visited. Returned = came at least twice. Became members = reached a 4th visit (or was made a member), as of today.</Note></div>

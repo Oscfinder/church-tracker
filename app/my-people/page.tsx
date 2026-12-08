@@ -11,6 +11,7 @@ import { loadAuthors } from "@/lib/users";
 import { fmtShort } from "@/lib/dates";
 import { Card, Empty, PageHeader, PersonLink, Stat, StageBadge, StatusPill, btn, field, td, tdSn, th } from "@/components/ui";
 import { SubmitButton } from "@/components/spinner";
+import { PagedTable } from "@/components/paged-table";
 
 const KIND_LABEL: Record<Group["kind"], string> = { cell: "Virtual cell", home_cell: "Home cell", homogeneous: "Homogeneous group", fellowship: "Fellowship" };
 const KIND_ORDER: Group["kind"][] = ["cell", "home_cell", "homogeneous", "fellowship"];
@@ -65,12 +66,9 @@ export default async function MyPeople() {
           <Card className="!p-0">
             {toPlace.length === 0 ? <Empty>No one is waiting to be placed.</Empty> : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-line"><tr>
+                <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                     <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Cell</th><th className={th}>Member since</th><th className={th}>Wants to join</th><th className={th}>Place in department</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-line">
-                    {toPlace.map((p, i) => (
+                  </tr></thead>} rows={toPlace.map((p, i) => (
                       <tr key={p.id} className="hover:bg-background/60">
                         <td className={tdSn}>{i + 1}</td>
                         <td className={td}><PersonLink id={p.id} name={p.full_name} sub={p.phone} /></td>
@@ -88,9 +86,7 @@ export default async function MyPeople() {
                           </form>
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    ))} />
               </div>
             )}
           </Card>
@@ -130,13 +126,10 @@ export default async function MyPeople() {
                 <Card className="mt-4 !p-0">
                   {members.length === 0 ? <Empty>No one is in this group yet.</Empty> : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead className="border-b border-line"><tr>
+                      <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                           <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Phone</th><th className={th}>Stage</th>
                           {tracksFollowUps && <th className={th}>Follow-up</th>}
-                        </tr></thead>
-                        <tbody className="divide-y divide-line">
-                          {members.map((p, i) => {
+                        </tr></thead>} rows={members.map((p, i) => {
                             const f = followUpOf.get(p.id);
                             const over = f ? isOverdue(f, m.today) : false;
                             return (
@@ -148,9 +141,7 @@ export default async function MyPeople() {
                                 {tracksFollowUps && <td className={td}>{f ? <StatusPill status={f.status} overdue={over} /> : <span className="text-ink-3">{"–"}</span>}</td>}
                               </tr>
                             );
-                          })}
-                        </tbody>
-                      </table>
+                          })} />
                     </div>
                   )}
                 </Card>
