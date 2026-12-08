@@ -8,12 +8,14 @@ const SIZES = [10, 25, 50, 100];
 /**
  * A table that shows its rows a page at a time. Pass the <thead> as `head` and the already-built <tr> elements as `rows`
  * (they carry their own S/N, so numbering continues across pages). Nothing is cut off: a download or export still has every row.
- * With 10 rows or fewer there is no pager at all, so small tables look exactly as before.
+ * The bar under the table (count, rows per page, page buttons) always shows, except on small summary tables marked `quiet`.
  */
-export function PagedTable({ head, rows, bodyClassName = "divide-y divide-line", tableClassName = "w-full text-sm", foot, initialSize = 25, label = "rows", scrollClassName }: {
+export function PagedTable({ head, rows, bodyClassName = "divide-y divide-line", tableClassName = "w-full text-sm", foot, initialSize = 25, label = "rows", scrollClassName, quiet = false }: {
   head: ReactNode; rows: ReactNode[]; bodyClassName?: string; tableClassName?: string; foot?: ReactNode; initialSize?: number; label?: string;
   /** When given, the table is wrapped in a div with these classes (for example a scrolling box) and the pager sits below it, outside the scroll. */
   scrollClassName?: string;
+  /** Small summary tables: no pager bar until there are more than 10 rows. Every other table always shows it, so you can see it is paged. */
+  quiet?: boolean;
 }) {
   const [size, setSize] = useState(initialSize);
   const [page, setPage] = useState(1);
@@ -42,7 +44,7 @@ export function PagedTable({ head, rows, bodyClassName = "divide-y divide-line",
   return (
     <>
       {scrollClassName ? <div className={scrollClassName}>{table}</div> : table}
-      {total > SIZES[0] && (
+      {total > 0 && (!quiet || total > SIZES[0]) && (
         <nav aria-label={`Pages of ${label}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-4 py-3 text-xs text-ink-3">
           <div className="flex items-center gap-3">
             <span role="status" className="num">Showing {from + 1}–{Math.min(from + size, total)} of {total}</span>

@@ -13,7 +13,7 @@ type SP = { range?: string; from?: string; to?: string };
 function FuTable({ rows, showLeader, nameLabel }: { rows: FuRow[]; showLeader?: boolean; nameLabel: string }) {
   return (
     <div className="overflow-x-auto">
-      <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
+      <PagedTable quiet tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
           <th className={th}>S/N</th><th className={th}>{nameLabel}</th>{showLeader && <th className={th}>Leader</th>}
           <th className={th}>Started</th><th className={th}>Contacts made</th><th className={th}>Integrated</th>
           <th className={th}>Overdue</th><th className={th}>Avg days to first contact</th>
@@ -133,7 +133,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
             <Card title={`Cohorts: first visit ${unit}`} className="!p-0" action={<ExportLinks table="cohorts" qs={qs} />}>
               {cohortTotal === 0 ? <Empty>No first timers in this period.</Empty> : (
                 <div className="overflow-x-auto">
-                  <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
+                  <PagedTable quiet tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                       <th className={th}>S/N</th><th className={th}>{unit === "week" ? "Week of" : "Month"}</th>
                       <th className={`${th} text-right`}>Came</th><th className={`${th} text-right`}>Returned</th><th className={`${th} text-right`}>Became members</th>
                     </tr></thead>} rows={R.cohortRows.map((c, i) => (
