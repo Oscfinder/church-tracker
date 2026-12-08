@@ -260,3 +260,9 @@ begin
     execute format('revoke all on table %I from anon, authenticated', t); -- belt and braces on top of "no policies"
   end loop;
 end $$;
+
+-- The four fellowships are fixed (a first timer's follow-ups look them up by these exact names), so every project needs them.
+-- They cannot be added from the app; set each one's leader from Cells & Groups. Safe to re-run: only missing ones are added.
+insert into groups (name, kind)
+select v.name, 'fellowship' from (values ('Singles Fellowship'), ('Married Fellowship'), ('Men''s Fellowship'), ('Women''s Fellowship')) as v(name)
+where not exists (select 1 from groups g where g.kind = 'fellowship' and g.name = v.name);
