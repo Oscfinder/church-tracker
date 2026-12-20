@@ -61,7 +61,13 @@ const base = (appUrl: string) => appUrl.replace(/\/+$/, "");
 
 export type PersonInfo = { name: string; phone: string | null; email: string | null };
 
-const wrap = (inner: string) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1c1b19">${inner}</div>`;
+/** The church header: logo and name. The logo is served publicly from the app (public/logo.png). */
+const header = (appUrl: string) =>
+  `<table style="border-collapse:collapse;margin:0 0 16px"><tbody><tr>` +
+  `<td style="padding:0 12px 0 0"><img src="${esc(base(appUrl))}/logo.png" alt="TCN Satellite" width="48" height="48" style="display:block;border:0"></td>` +
+  `<td style="font-size:18px;font-weight:bold;letter-spacing:.5px;color:#2a3f8f">TCN SATELLITE</td></tr></tbody></table>`;
+const wrap = (inner: string, appUrl: string) =>
+  `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1c1b19">${header(appUrl)}${inner}</div>`;
 const details = (p: PersonInfo, group?: string) =>
   `<table style="border-collapse:collapse;margin:12px 0"><tbody>` +
   [["Name", p.name], ["Phone", p.phone || "Not given"], ["Email", p.email || "Not given"], ...(group ? [["Group", group]] : [])]
@@ -75,8 +81,8 @@ export function assignmentMessage(a: { leaderName: string; person: PersonInfo; g
   const group = `${a.groupName} (${a.groupLabel})`;
   const url = `${base(a.appUrl)}/follow-ups?group=${encodeURIComponent(a.groupId)}`;
   const subject = `New person in ${a.groupName}: ${a.person.name}`;
-  const text = `Hi ${firstName(a.leaderName)},\n\n${a.person.name} has been added to ${group}. Please follow them up and get in touch with them soon.\n\n${detailsText(a.person, group)}\n\nOpen your follow-ups: ${url}\n\nThank you for caring for our people.`;
-  const html = wrap(`<p>Hi ${esc(firstName(a.leaderName))},</p><p>${esc(a.person.name)} has been added to <strong>${esc(group)}</strong>. Please follow them up and get in touch with them soon.</p>${details(a.person, group)}<p><a href="${esc(url)}">Open your follow-ups</a></p><p>Thank you for caring for our people.</p>`);
+  const text = `TCN SATELLITE\n\nHi ${firstName(a.leaderName)},\n\n${a.person.name} has been added to ${group}. Please follow them up and get in touch with them soon.\n\n${detailsText(a.person, group)}\n\nOpen your follow-ups: ${url}\n\nThank you for caring for our people.`;
+  const html = wrap(`<p>Hi ${esc(firstName(a.leaderName))},</p><p>${esc(a.person.name)} has been added to <strong>${esc(group)}</strong>. Please follow them up and get in touch with them soon.</p>${details(a.person, group)}<p><a href="${esc(url)}">Open your follow-ups</a></p><p>Thank you for caring for our people.</p>`, a.appUrl);
   return { subject, text, html };
 }
 
@@ -85,8 +91,8 @@ export function fellowshipMessage(a: { leaderName: string; person: PersonInfo; g
   const groups = a.groupNames.join(" and ");
   const url = `${base(a.appUrl)}/follow-ups${a.groupId ? `?group=${encodeURIComponent(a.groupId)}` : ""}`;
   const subject = `New first timer for ${groups}: ${a.person.name}`;
-  const text = `Hi ${firstName(a.leaderName)},\n\nA new first timer, ${a.person.name}, has been registered and joins ${groups}. Please follow them up and welcome them.\n\n${detailsText(a.person, groups)}\n\nOpen your follow-ups: ${url}\n\nThank you for caring for our people.`;
-  const html = wrap(`<p>Hi ${esc(firstName(a.leaderName))},</p><p>A new first timer, ${esc(a.person.name)}, has been registered and joins <strong>${esc(groups)}</strong>. Please follow them up and welcome them.</p>${details(a.person, groups)}<p><a href="${esc(url)}">Open your follow-ups</a></p><p>Thank you for caring for our people.</p>`);
+  const text = `TCN SATELLITE\n\nHi ${firstName(a.leaderName)},\n\nA new first timer, ${a.person.name}, has been registered and joins ${groups}. Please follow them up and welcome them.\n\n${detailsText(a.person, groups)}\n\nOpen your follow-ups: ${url}\n\nThank you for caring for our people.`;
+  const html = wrap(`<p>Hi ${esc(firstName(a.leaderName))},</p><p>A new first timer, ${esc(a.person.name)}, has been registered and joins <strong>${esc(groups)}</strong>. Please follow them up and welcome them.</p>${details(a.person, groups)}<p><a href="${esc(url)}">Open your follow-ups</a></p><p>Thank you for caring for our people.</p>`, a.appUrl);
   return { subject, text, html };
 }
 
@@ -94,25 +100,25 @@ export function fellowshipMessage(a: { leaderName: string; person: PersonInfo; g
 export function pastoralCareMessage(a: { person: PersonInfo; appUrl: string }): Message {
   const url = `${base(a.appUrl)}/follow-ups?type=pastoral_care`;
   const subject = `New first timer registered: ${a.person.name}`;
-  const text = `Hello,\n\nA new first timer has been registered. Pastoral Care is the first to follow them up: please call or message them and welcome them.\n\n${detailsText(a.person)}\n\nOpen the Pastoral Care follow-ups: ${url}\n\nThank you.`;
-  const html = wrap(`<p>Hello,</p><p>A new first timer has been registered. Pastoral Care is the first to follow them up: please call or message them and welcome them.</p>${details(a.person)}<p><a href="${esc(url)}">Open the Pastoral Care follow-ups</a></p><p>Thank you.</p>`);
+  const text = `TCN SATELLITE\n\nHello,\n\nA new first timer has been registered. Pastoral Care is the first to follow them up: please call or message them and welcome them.\n\n${detailsText(a.person)}\n\nOpen the Pastoral Care follow-ups: ${url}\n\nThank you.`;
+  const html = wrap(`<p>Hello,</p><p>A new first timer has been registered. Pastoral Care is the first to follow them up: please call or message them and welcome them.</p>${details(a.person)}<p><a href="${esc(url)}">Open the Pastoral Care follow-ups</a></p><p>Thank you.</p>`, a.appUrl);
   return { subject, text, html };
 }
 
 /** To someone who asked to reset their password. One link, no tracking. */
-export function passwordResetMessage(a: { name: string; url: string; minutes: number }): Message {
+export function passwordResetMessage(a: { name: string; url: string; minutes: number; appUrl: string }): Message {
   const first = firstName(a.name);
   const subject = "Reset your password";
-  const text = `Hi ${first},\n\nSomeone (hopefully you) asked to reset the password for your Church Growth Tracker login. Use this link to choose a new one. It works once and expires in ${a.minutes} minutes:\n\n${a.url}\n\nIf you did not ask for this, ignore this email: your password has not changed.`;
-  const html = wrap(`<p>Hi ${esc(first)},</p><p>Someone (hopefully you) asked to reset the password for your Church Growth Tracker login. Use this link to choose a new one. It works once and expires in ${a.minutes} minutes.</p><p><a href="${esc(a.url)}">Choose a new password</a></p><p>If you did not ask for this, ignore this email: your password has not changed.</p>`);
+  const text = `TCN SATELLITE\n\nHi ${first},\n\nSomeone (hopefully you) asked to reset the password for your Church Growth Tracker login. Use this link to choose a new one. It works once and expires in ${a.minutes} minutes:\n\n${a.url}\n\nIf you did not ask for this, ignore this email: your password has not changed.`;
+  const html = wrap(`<p>Hi ${esc(first)},</p><p>Someone (hopefully you) asked to reset the password for your Church Growth Tracker login. Use this link to choose a new one. It works once and expires in ${a.minutes} minutes.</p><p><a href="${esc(a.url)}">Choose a new password</a></p><p>If you did not ask for this, ignore this email: your password has not changed.</p>`, a.appUrl);
   return { subject, text, html };
 }
 
 /** To the newcomer: short and warm. No links, no images, nothing to track. */
-export function welcomeMessage(name: string): Message {
+export function welcomeMessage(name: string, appUrl: string): Message {
   const first = firstName(name);
   const subject = `Welcome, ${first}!`;
-  const text = `Hi ${first},\n\nWelcome, and thank you for worshipping with us. We are so glad you came!\n\nSomeone from our team will reach out to you soon, and we would love to see you again.\n\nWith love,\nYour church family`;
-  const html = wrap(`<p>Hi ${esc(first)},</p><p>Welcome, and thank you for worshipping with us. We are so glad you came!</p><p>Someone from our team will reach out to you soon, and we would love to see you again.</p><p>With love,<br>Your church family</p>`);
+  const text = `TCN SATELLITE\n\nHi ${first},\n\nWelcome, and thank you for worshipping with us. We are so glad you came!\n\nSomeone from our team will reach out to you soon, and we would love to see you again.\n\nWith love,\nYour church family`;
+  const html = wrap(`<p>Hi ${esc(first)},</p><p>Welcome, and thank you for worshipping with us. We are so glad you came!</p><p>Someone from our team will reach out to you soon, and we would love to see you again.</p><p>With love,<br>Your church family</p>`, appUrl);
   return { subject, text, html };
 }

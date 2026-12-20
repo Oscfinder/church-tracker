@@ -39,7 +39,7 @@ export async function requestPasswordReset(_prev: FormState, fd: FormData): Prom
     const url = `${cfg.appUrl.replace(/\/+$/, "")}/reset-password?token=${token}`;
     await sendEmail({
       batch: newBatch(), type: "password_reset", to: email, recipientName: person?.full_name ?? null,
-      message: passwordResetMessage({ name: person?.full_name ?? "there", url, minutes: RESET_MINUTES }), personId: row.person_id,
+      message: passwordResetMessage({ name: person?.full_name ?? "there", url, minutes: RESET_MINUTES, appUrl: cfg.appUrl }), personId: row.person_id,
     });
     // Demo mode sends nothing, so the link is shown on screen to let the flow be tried. A real server never shows it.
     return cfg.demo ? { ok: SAME_ANSWER, link: url } : { ok: SAME_ANSWER };

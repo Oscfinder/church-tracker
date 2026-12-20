@@ -10,6 +10,12 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-20: Church name and logo on every email
+- **What changed:** every email (welcome, leader assignment, fellowship, Pastoral Care, password reset) now starts with the logo and "TCN SATELLITE". The HTML version shows the logo (loaded from `NEXT_PUBLIC_APP_URL/logo.png`, which is public) beside the name; the plain-text version starts with the line "TCN SATELLITE".
+- **Files:** `lib/email-core.ts` (new `header`; `wrap` now takes the app URL; `welcomeMessage` and `passwordResetMessage` take `appUrl`), `lib/notify.ts`, `lib/password-reset-actions.ts`.
+- **Tested:** typecheck and lint pass; the built HTML contains the logo link and the text starts with the name, checked for the welcome, reset and Pastoral Care messages. **Not tested:** how it looks in Gmail or Outlook, or a real send. Some mail apps hide images until the reader allows them; the name still shows.
+- **Judgement call:** the logo is linked, not attached, so it needs the live site to be reachable. It will not show from a local dev address.
+
 ## 2026-12-10: User guide
 - **What changed:** `docs/user-guide.md`, a plain-language guide for the church's users: signing in and passwords, roles, the stages, every page for pastors, ministers and the pastoral team (Dashboard, First Timers, People, Check-in with submitted attendance, Follow-ups with Missed service, Cells & Groups with Departments and Fellowships, Birthdays, Reports, Oversight, Users), a section for leaders, the emails the app sends, and common questions. There is a blank line near the top for the app's web address.
 - **Tested:** read against the code for names, tabs, rules (overdue after 3 days, 14 days stale, 5 per virtual cell, 60 minute reset links, 8 character passwords). **Not tested:** every instruction on the live site by following the guide step by step; the first-timer registration recording attendance at the chosen service was taken from the code, not run.

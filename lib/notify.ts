@@ -74,7 +74,7 @@ export async function notifyRegistration(batch: string, db: SupabaseClient, pers
   }
 
   // Welcome, only if they gave an email
-  if (person.email) await sendEmail({ batch, type: "welcome", to: person.email, recipientName: person.full_name, message: welcomeMessage(person.full_name), personId: person.id });
+  if (person.email) await sendEmail({ batch, type: "welcome", to: person.email, recipientName: person.full_name, message: welcomeMessage(person.full_name, cfg.appUrl), personId: person.id });
 }
 
 /** The email typed in a form was not a valid address, so it was not saved. Logged so the screen can say so. */
