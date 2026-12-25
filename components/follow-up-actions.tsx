@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, Home, MessageCircle, MessageSquare, Phone, X } from "lucide-react";
-import { logContact, logMissedContact, markIntegrated } from "@/lib/actions";
+import { CircleCheck, Home, MessageCircle, MessageSquare, Phone, X } from "lucide-react";
+import { closeFollowUp, logContact, logMissedContact } from "@/lib/actions";
 import { btnGhost, field } from "@/components/ui";
 import type { ContactMethod, FollowUpStatus } from "@/lib/types";
 import { Spinner } from "@/components/spinner";
@@ -72,21 +72,25 @@ function LogDialog({ id, who, onClose, onSave }: { id: string; who?: string; onC
   );
 }
 
-/** Two clear buttons per follow-up: Log contact (opens a small form) and Mark integrated. */
-export function FollowUpActions({ id, status, disabled, who }: { id: string; status: FollowUpStatus; disabled?: boolean; who?: string }) {
+/**
+ * Two clear buttons per follow-up: Log contact (opens a small form) and Close. A Pastoral Care follow-up can only be closed after a contact has been
+ * logged (the button is greyed out until then; the server checks it too). Closing never changes the person's stage or Integrated badge.
+ */
+export function FollowUpActions({ id, status, disabled, who, needsContactToClose, hasContact }: { id: string; status: FollowUpStatus; disabled?: boolean; who?: string; needsContactToClose?: boolean; hasContact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  if (status === "integrated") return <span className="text-xs text-ink-3">Done</span>;
+  if (status === "closed") return <span className="text-xs text-ink-3">Closed</span>;
+  const blocked = !!needsContactToClose && !hasContact;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <button type="button" disabled={disabled || pending} onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
         <Phone size={12} aria-hidden /> Log contact
       </button>
-      <button type="button" disabled={disabled || pending} title="Mark as integrated"
-        onClick={() => start(async () => { await markIntegrated(id); })}
-        className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-900 hover:bg-green-100 disabled:opacity-50">
-        {pending ? <Spinner size={12} /> : <Check size={12} aria-hidden />} {pending ? "Saving…" : "Mark integrated"}
+      <button type="button" disabled={disabled || pending || blocked} title={blocked ? "Log a contact first" : "Close this follow-up"}
+        onClick={() => start(async () => { await closeFollowUp(id); })}
+        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-background disabled:cursor-not-allowed disabled:opacity-50">
+        {pending ? <Spinner size={12} /> : <CircleCheck size={12} aria-hidden />} {pending ? "Saving…" : "Close"}
       </button>
       {open && <LogDialog id={id} who={who} onClose={() => setOpen(false)} onSave={(m, n) => logContact(id, m, n)} />}
     </div>

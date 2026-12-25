@@ -2,7 +2,9 @@ import { loadModel } from "@/lib/db";
 import { requireFullAccess } from "@/lib/auth";
 import { RANGES, buildReport, type FuRow } from "@/lib/reports";
 import { AttendanceChart, NewPeopleChart } from "@/components/charts";
-import { Card, Empty, PageHeader, Stat, td, tdSn, th } from "@/components/ui";
+import Link from "next/link";
+import { fmtShort } from "@/lib/dates";
+import { Card, Empty, PageHeader, PersonLink, Stat, td, tdSn, th } from "@/components/ui";
 import { BarList, Delta, ExportLinks, Hint, Note, pctText, span } from "./parts";
 import { DropOff, PeopleBreakdown, Workforce } from "./sections";
 import { PeriodFilter } from "@/components/period-filter";
@@ -15,7 +17,7 @@ function FuTable({ rows, showLeader, nameLabel }: { rows: FuRow[]; showLeader?: 
     <div className="overflow-x-auto">
       <PagedTable quiet tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
           <th className={th}>S/N</th><th className={th}>{nameLabel}</th>{showLeader && <th className={th}>Leader</th>}
-          <th className={th}>Started</th><th className={th}>Contacts made</th><th className={th}>Integrated</th>
+          <th className={th}>Started</th><th className={th}>Contacts made</th><th className={th}>Closed</th>
           <th className={th}>Overdue</th><th className={th}>Avg days to first contact</th>
         </tr></thead>} rows={rows.map((r, i) => (
             <tr key={r.key} className="hover:bg-background/60">
@@ -24,7 +26,7 @@ function FuTable({ rows, showLeader, nameLabel }: { rows: FuRow[]; showLeader?: 
               {showLeader && <td className={`${td} text-ink-2`}>{r.leader ?? "–"}</td>}
               <td className={`${td} num`}>{r.started}</td>
               <td className={`${td} num`}>{r.contacts}</td>
-              <td className={`${td} num`}>{r.integrated}</td>
+              <td className={`${td} num`}>{r.closed}</td>
               <td className={`${td} num ${r.overdue ? "font-semibold text-red-700" : ""}`}>{r.overdue}</td>
               <td className={`${td} num text-ink-2`}>{r.avgFirst === null ? "–" : r.avgFirst}</td>
             </tr>
@@ -91,7 +93,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
               hint={<Hint detail={cur.workerBase ? `${cur.workerFrom} of ${cur.workerBase} members` : "No members at the start of the period"}
                 delta={D({ cur: cur.workerRate, prev: before.workerRate, pts: true })} def="Members at the start who became workers in the period." />} />
             <Stat label="Overdue follow-ups" value={cur.overdue} tone={cur.overdue ? "warn" : undefined}
-              hint={<Hint delta={D({ cur: cur.overdue, prev: before.overdue, lowerIsBetter: true })} def="Pending more than 3 days, or contacted with no new contact for 14+ days, at the end of the period." />} />
+              hint={<Hint delta={D({ cur: cur.overdue, prev: before.overdue, lowerIsBetter: true })} def="Open follow-ups that need a first contact for more than 3 days, or are in progress with no new contact for 14+ days, at the end of the period." />} />
           </div>
 
           {/* Growth */}
@@ -156,26 +158,48 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
           {/* Follow-up performance */}
           <h2 className="mb-3 mt-8 text-sm font-semibold text-ink">Follow-up performance</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="Contacts made" value={cur.contacts}
               hint={<Hint delta={D({ cur: cur.contacts, prev: before.contacts })} def="Calls, SMS, WhatsApp messages and visits logged in the period." />} />
-            <Stat label="People integrated" value={cur.integrated}
-              hint={<Hint delta={D({ cur: cur.integrated, prev: before.integrated })} def="Follow-ups marked Integrated in the period." />} />
+            <Stat label="Follow-ups closed" value={cur.closed}
+              hint={<Hint delta={D({ cur: cur.closed, prev: before.closed })} def="Follow-ups closed in the period: by hand, or by themselves after 6 months (virtual cell). Closing does not make anyone Integrated." />} />
+            <Stat label="People who became Integrated" value={cur.integratedPeople}
+              hint={<Hint delta={D({ cur: cur.integratedPeople, prev: before.integratedPeople })} def="People who joined a serving department, a home cell or a fellowship in the period." />} />
             <Stat label="Average days to first contact" value={cur.avgFirst ?? "–"}
               hint={<Hint detail={cur.started ? `${cur.started} follow-ups started` : "No follow-ups started"}
                 delta={D({ cur: cur.avgFirst, prev: before.avgFirst, unit: " days", lowerIsBetter: true })} def="For follow-ups started in the period that have been contacted." />} />
           </div>
 
           <div className="mt-6 grid gap-6">
-            <Card title="By leader or group" className="!p-0" action={<ExportLinks table="followups-group" qs={qs} />}>
-              {R.fuByGroup.length === 0 ? <Empty>No follow-up activity in this period.</Empty> : <FuTable rows={R.fuByGroup} showLeader nameLabel="Group" />}
-              <div className="px-5 pb-4"><Note>Started = follow-ups created in the period. Contacts made and Integrated = logged or marked in the period. Overdue = pending more than 3 days, or contacted with no new contact for 14+ days, at the end of the period (all follow-ups for that group). Pastoral Care has no group, so it is shown as one team.</Note></div>
+            <Card title="By leader or Pastoral Care member" className="!p-0" action={<ExportLinks table="followups-group" qs={qs} />}>
+              {R.fuByGroup.length === 0 ? <Empty>No follow-up activity in this period.</Empty> : <FuTable rows={R.fuByGroup} showLeader nameLabel="Virtual cell, group or Pastoral Care member" />}
+              <div className="px-5 pb-4"><Note>Started = follow-ups created in the period. Contacts made and Closed = logged or closed in the period. Overdue = needs a first contact for more than 3 days, or in progress with no new contact for 14+ days, at the end of the period. Pastoral Care follow-ups are listed under the Pastoral Care member responsible for them.</Note></div>
             </Card>
-            <Card title="By touchpoint" className="!p-0" action={<ExportLinks table="followups-touchpoint" qs={qs} />}>
-              {R.fuByTouchpoint.length === 0 ? <Empty>No follow-up activity in this period.</Empty> : <FuTable rows={R.fuByTouchpoint} nameLabel="Touchpoint" />}
-              <div className="px-5 pb-4"><Note>The same measures, grouped by where in the integration flow the follow-up sits.</Note></div>
+            <Card title="By kind of follow-up" className="!p-0" action={<ExportLinks table="followups-touchpoint" qs={qs} />}>
+              {R.fuByTouchpoint.length === 0 ? <Empty>No follow-up activity in this period.</Empty> : <FuTable rows={R.fuByTouchpoint} nameLabel="Kind of follow-up" />}
+              <div className="px-5 pb-4"><Note>The same measures, grouped by kind of follow-up (Pastoral Care, virtual cell, and older homogeneous group and fellowship ones).</Note></div>
             </Card>
           </div>
+
+          <Card title="Closed, not integrated" className="mt-6 !p-0" action={<span className="flex items-center gap-3"><Link href="/people?integrated=closed" className="text-xs font-medium text-brand hover:underline">Open in People &rarr;</Link><ExportLinks table="closed-not-integrated" qs={qs} /></span>}>
+            {R.closedNotIntegrated.length === 0 ? <Empty>No one is in this position: everyone whose follow-ups are all closed has joined a department, home cell or fellowship.</Empty> : (
+              <div className="overflow-x-auto">
+                <PagedTable quiet tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
+                    <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th><th className={th}>Pastoral Care member</th><th className={th}>Virtual cell</th><th className={th}>Last closed</th>
+                  </tr></thead>} rows={R.closedNotIntegrated.map((x, i) => (
+                      <tr key={x.id} className="hover:bg-background/60">
+                        <td className={tdSn}>{i + 1}</td>
+                        <td className={td}><PersonLink id={x.id} name={x.name} sub={x.phone} /></td>
+                        <td className={`${td} text-ink-2`}>{x.stageLabel}</td>
+                        <td className={`${td} text-ink-2`}>{x.pastoral ?? "–"}</td>
+                        <td className={`${td} text-ink-2`}>{x.cell ?? "–"}</td>
+                        <td className={`${td} num text-ink-2`}>{x.lastClosed ? fmtShort(x.lastClosed) : "–"}</td>
+                      </tr>
+                    ))} />
+              </div>
+            )}
+            <div className="px-5 pb-4"><Note>People whose follow-ups are all closed and who have not joined a serving department, a home cell or a fellowship. Today, not affected by the period.</Note></div>
+          </Card>
         </>
       )}
 

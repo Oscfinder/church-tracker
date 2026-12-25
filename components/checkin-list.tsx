@@ -71,8 +71,8 @@ export function CheckInList({ serviceId, rows }: { serviceId: string; rows: Chec
     { key: "gender", label: "Gender", all: "Any", opts: [{ v: "male", l: "Male" }, { v: "female", l: "Female" }] },
     { key: "marital", label: "Status", all: "Any", opts: [{ v: "single", l: "Single" }, { v: "married", l: "Married" }, { v: "widowed", l: "Widowed" }, { v: "divorced", l: "Divorced" }] },
     { key: "dept", label: "Department", all: "All departments", none: "No department", opts: options.dept.map((v) => ({ v, l: v })) },
-    { key: "cell", label: "Cell", all: "All cells", none: "No cell", opts: options.cell.map((v) => ({ v, l: v })) },
-    { key: "group", label: "Group", all: "All groups", none: "No group", opts: options.group.map((v) => ({ v, l: v })) },
+    { key: "cell", label: "Virtual cell", all: "All virtual cells", none: "No virtual cell", opts: options.cell.map((v) => ({ v, l: v })) },
+    { key: "group", label: "Homogeneous group", all: "All homogeneous groups", none: "No homogeneous group", opts: options.group.map((v) => ({ v, l: v })) },
   ];
   const chipLabel = (fl: (typeof filters)[number]) =>
     f[fl.key] === NONE ? fl.none! : fl.opts.find((o) => o.v === f[fl.key])?.l ?? f[fl.key];
@@ -130,7 +130,7 @@ export function CheckInList({ serviceId, rows }: { serviceId: string; rows: Chec
         <PagedTable label="people" scrollClassName="max-h-[560px] overflow-auto" tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="sticky top-0 z-10 border-b border-line bg-surface">
             <tr>
               <th className={th}>Here</th><th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th>
-              <th className={th}>Address</th><th className={th}>Department</th><th className={th}>Cell</th><th className={th}>Group</th>
+              <th className={th}>Address</th><th className={th}>Department</th><th className={th}>Virtual cell</th><th className={th}>Homogeneous group</th>
               <th className={th}>Visits</th><th className={th}>Last seen</th>
             </tr>
           </thead>} rows={[

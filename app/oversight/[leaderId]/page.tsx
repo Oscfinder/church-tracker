@@ -71,7 +71,7 @@ export default async function LeaderDetailPage({ params, searchParams }: { param
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <Stat label="People" value={x.people} />
           <Stat label="Contacted" value={x.contacted} hint={<Hint delta={null} def="Follow-ups they logged a contact on in the period." />} />
-          <Stat label="Integrated" value={x.integrated} hint={<Hint detail={`Rate ${pctText(x.rate)}`} delta={null} def="Integrated in the period." />} />
+          <Stat label="Closed" value={x.closed} hint={<Hint detail={`Share closed ${pctText(x.rate)}`} delta={null} def="Follow-ups closed in the period." />} />
           <Stat label="Overdue" value={x.overdue} tone={x.overdue ? "warn" : undefined} hint={<Hint delta={null} def="At the end of the period." />} />
           <Stat label="Last activity" value={x.lastActivity ? fmtShort(x.lastActivity) : "None yet"}
             hint={<Hint detail={x.daysSinceActivity !== null ? `${x.daysSinceActivity} days ago` : undefined} delta={null} def={`Newest contact they logged. Flagged after ${NO_ACTIVITY_DAYS}+ days with open follow-ups.`} />} tone={x.noActivity ? "warn" : undefined} />
@@ -91,7 +91,7 @@ export default async function LeaderDetailPage({ params, searchParams }: { param
         {people.length === 0 ? <Empty>No one is in their groups yet.</Empty> : (
           <div className="overflow-x-auto">
             <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Group</th><th className={th}>Stage</th><th className={th}>Follow-up</th><th className={th}>Last contact</th>
+                <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Virtual cell or group</th><th className={th}>Stage</th><th className={th}>Follow-up</th><th className={th}>Last contact</th>
               </tr></thead>} rows={people.map((p, i) => (
                   <tr key={`${p.group.id}-${p.id}`} className={p.overdue ? "bg-red-50/40" : "hover:bg-background/60"}>
                     <td className={tdSn}>{i + 1}</td>
@@ -118,7 +118,7 @@ export default async function LeaderDetailPage({ params, searchParams }: { param
         {d.logs.length === 0 ? <Empty>{x.tracksFollowUps ? "No contact is credited to them yet." : "Home cells have no follow-up contacts."}</Empty> : (
           <div className="overflow-x-auto">
             <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                <th className={th}>S/N</th><th className={th}>Date</th><th className={th}>Person</th><th className={th}>Group</th><th className={th}>How</th><th className={th}>Note</th><th className={th}>Logged by</th>
+                <th className={th}>S/N</th><th className={th}>Date</th><th className={th}>Person</th><th className={th}>Virtual cell or group</th><th className={th}>How</th><th className={th}>Note</th><th className={th}>Logged by</th>
               </tr></thead>} rows={d.logs.map((l, i) => (
                   <tr key={l.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>

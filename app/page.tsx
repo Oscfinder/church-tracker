@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireFullAccess } from "@/lib/auth";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { loadModel } from "@/lib/db";
+import { attendanceCheck } from "@/lib/oversight";
 import { fmtLong } from "@/lib/dates";
 import { DEFAULT_BIRTHDAY_ROLE, birthdayRows } from "@/lib/birthdays";
 import { AttendanceChart, FunnelChart } from "@/components/charts";
@@ -18,8 +19,27 @@ export default async function Dashboard() {
   const birthdays = birthdayRows(m.people, "week", m.today, { role: DEFAULT_BIRTHDAY_ROLE, dept: "", q: "" }); // workers this week, like the Birthdays page
   const recent = m.people.filter((p) => p.role === "attendee" && p.visits <= 3).sort((a, b) => b.first_visit_date.localeCompare(a.first_visit_date)).slice(0, 8);
 
+  // To-do strip: what needs a pastor, minister or admin today. Items with nothing in them are left out.
+  const notSubmitted = attendanceCheck(m).notSubmitted;
+  const leadersOverdue = new Set(m.followUps.filter((f) => f.overdue && f.responsible).map((f) => f.responsible)).size;
+  const todo = [
+    { n: kpis.unassigned, text: kpis.unassigned === 1 ? "person is unassigned" : "people are unassigned", href: "/unassigned", red: true },
+    { n: notSubmitted, text: notSubmitted === 1 ? "leader has not submitted attendance" : "leaders have not submitted attendance", href: "/oversight", red: false },
+    { n: leadersOverdue, text: leadersOverdue === 1 ? "leader has overdue follow-ups" : "leaders have overdue follow-ups", href: "/oversight", red: false },
+    { n: kpis.closedNotIntegrated, text: kpis.closedNotIntegrated === 1 ? "person is closed, not integrated" : "people are closed, not integrated", href: "/people?integrated=closed", red: false },
+  ].filter((t) => t.n > 0);
+
   return (
     <>
+      {todo.length > 0 && (
+        <nav aria-label="To-do" className="mb-6 flex flex-wrap gap-2">
+          {todo.map((t) => (
+            <Link key={t.text} href={t.href} className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium hover:underline ${t.red ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+              <span className="num font-semibold">{t.n}</span>{t.text}
+            </Link>
+          ))}
+        </nav>
+      )}
       <PageHeader title="Growth overview" subtitle={latestService ? `Latest service: ${fmtLong(latestService.service_date)}` : "No services yet"}>
         <Link href="/checkin" className={btn}>Start check-in</Link>
       </PageHeader>

@@ -108,7 +108,7 @@ export function SubmissionPanel({ rows, serviceId, mode, userKey, title }: { row
         className="flex min-h-12 w-full flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2 text-left">
         <span className="text-sm font-semibold text-ink">{title}</span>
         <span className="num text-xs text-ink-2" data-summary>{done} of {rows.length} cells submitted</span>
-        <span role="progressbar" aria-label="Cells submitted" aria-valuemin={0} aria-valuemax={rows.length} aria-valuenow={done} className="order-last h-1.5 w-full overflow-hidden rounded-full bg-stone-100 sm:order-none sm:w-28 sm:flex-none">
+        <span role="progressbar" aria-label="Virtual cells submitted" aria-valuemin={0} aria-valuemax={rows.length} aria-valuenow={done} className="order-last h-1.5 w-full overflow-hidden rounded-full bg-stone-100 sm:order-none sm:w-28 sm:flex-none">
           <span className="block h-full rounded-full bg-[#2a78d6]" style={{ width: `${pct}%` }} />
         </span>
         <ChevronDown size={16} aria-hidden className={`ml-auto shrink-0 text-ink-3 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -125,9 +125,9 @@ export function SubmissionPanel({ rows, serviceId, mode, userKey, title }: { row
           </div>
         </div>
 
-        <div role="table" aria-label="Cells and whether their attendance is submitted" className="max-h-80 overflow-y-auto border-t border-line">
+        <div role="table" aria-label="Virtual cells and whether their attendance is submitted" className="max-h-80 overflow-y-auto border-t border-line">
           <div role="row" className={`sticky top-0 z-10 hidden gap-x-3 border-b border-line bg-surface px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-3 md:grid ${COLS}`}>
-            <div role="columnheader">Cell</div><div role="columnheader">Leader</div><div role="columnheader">Present</div><div role="columnheader">Status</div><div role="columnheader" className="text-right">Action</div>
+            <div role="columnheader">Virtual cell</div><div role="columnheader">Leader</div><div role="columnheader">Present</div><div role="columnheader">Status</div><div role="columnheader" className="text-right">Action</div>
           </div>
           <div className="divide-y divide-line">
             {rows.map((r) => (

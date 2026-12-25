@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/spinner";
 
 export type DepartmentRow = { id: string; name: string; serving: number; interested: number };
 
-/** The list of departments for the Cells & Groups page: add, rename, remove (only when nobody is in it or wants it). */
+/** The list of departments for the Church structure page: add, rename, remove (only when nobody is in it or wants it). */
 export function DepartmentsPanel({ rows }: { rows: DepartmentRow[] }) {
   return (
     <div>

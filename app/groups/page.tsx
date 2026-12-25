@@ -16,7 +16,7 @@ export default async function Groups() {
   // One table row per cell/group: how many people, and how its first-timer follow-ups are going.
   const rowFor = (g: Group, capacity?: number): GroupRow => {
     const fus = m.followUps.filter((f) => f.group_id === g.id);
-    const integrated = fus.filter((f) => f.status === "integrated").length;
+    const integrated = fus.filter((f) => f.status === "closed").length;
     return {
       id: g.id, name: g.name, kind: g.kind, leader: g.leader_name, capacity,
       memberCount: membersOfGroup(m, g).length,
@@ -42,7 +42,7 @@ export default async function Groups() {
 
   return (
     <>
-      <PageHeader title="Cells & Groups" subtitle="Virtual cells of 5 for newcomers, home cells for members, homogeneous groups and fellowships, with how many first timers each has integrated.">
+      <PageHeader title="Church structure" subtitle="Virtual cells of 5 for newcomers, home cells for members, homogeneous groups and fellowships, with how many first-timer follow-ups each has closed.">
         <AddGroupModal leaders={leaders} />
       </PageHeader>
 

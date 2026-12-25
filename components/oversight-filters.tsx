@@ -18,7 +18,7 @@ const url = (basePath: string, p: OversightParams) => {
   return s ? `${basePath}?${s}` : basePath;
 };
 
-/** Group type and leader search. Both stay in the address along with the period, so a filtered view can be bookmarked or shared. */
+/** Type of virtual cell or group, and leader search. Both stay in the address along with the period, so a filtered view can be bookmarked or shared. */
 export function OversightFilters({ params, types, leaders = [], basePath = "/oversight" }: { params: OversightParams; types: { value: string; label: string }[]; leaders?: { name: string; label: string }[]; basePath?: string }) {
   const router = useNav();
   const [q, setQ] = useState(params.q);
@@ -35,8 +35,8 @@ export function OversightFilters({ params, types, leaders = [], basePath = "/ove
   return (
     <div className="flex flex-wrap items-center gap-3">
       {router.pending && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-ink-3"><Spinner /> Loading…</span>}
-      <select aria-label="Group type" value={params.type} onChange={(e) => router.push(url(basePath, { ...params, type: e.target.value }))} className={`${field} min-w-[13rem] flex-1`}>
-        <option value="">All group types</option>
+      <select aria-label="Type of virtual cell or group" value={params.type} onChange={(e) => router.push(url(basePath, { ...params, type: e.target.value }))} className={`${field} min-w-[13rem] flex-1`}>
+        <option value="">All types</option>
         {types.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
       <div className="relative min-w-[14rem] flex-[1.4]">

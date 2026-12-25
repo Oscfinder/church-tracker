@@ -7,6 +7,15 @@ export function todayISO(): string {
 export function addDays(iso: string, n: number): string {
   return new Date(parse(iso).getTime() + n * DAY).toISOString().slice(0, 10);
 }
+/** The date n calendar months later (YYYY-MM-DD). A day that does not exist there (31 Aug + 6 months) becomes the last day of that month. */
+export function addMonths(iso: string, n: number): string {
+  const d = parse(iso);
+  const day = d.getUTCDate();
+  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, last));
+  return target.toISOString().slice(0, 10);
+}
 export function diffDays(a: string, b: string): number {
   return Math.round((parse(a).getTime() - parse(b).getTime()) / DAY);
 }

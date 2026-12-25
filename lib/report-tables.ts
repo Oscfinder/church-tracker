@@ -18,15 +18,16 @@ export const TABLE_TITLES: Record<string, string> = {
   "new-people": "New first timers",
   funnel: "Journey funnel",
   cohorts: "Cohorts",
-  "followups-group": "Follow-ups by leader or group",
-  "followups-touchpoint": "Follow-ups by touchpoint",
+  "followups-group": "Follow-ups by leader or Pastoral Care member",
+  "followups-touchpoint": "Follow-ups by kind",
+  "closed-not-integrated": "Closed, not integrated",
   "never-returned": "First timers who never returned",
   "stop-points": "Where people stop",
   lapsed: "Lapsed members",
   "gender-status": "Gender and status",
   area: "People by area",
-  group: "People by group",
-  cell: "People by cell",
+  group: "People by homogeneous group",
+  cell: "People by virtual cell and home cell",
   departments: "Workers and ministers by department",
   "no-home-cell": "Members without a home cell",
   "ft-details": "First timer details",
@@ -61,7 +62,8 @@ export function reportTables(R: Report): ExportTable[] {
         ["Overdue follow-ups (end of period)", cur.overdue, prevOf(before.overdue)],
         ["Follow-ups started", cur.started, prevOf(before.started)],
         ["Contacts made", cur.contacts, prevOf(before.contacts)],
-        ["People integrated", cur.integrated, prevOf(before.integrated)],
+        ["Follow-ups closed", cur.closed, prevOf(before.closed)],
+        ["People who became Integrated", cur.integratedPeople, prevOf(before.integratedPeople)],
         ["Average days to first contact", rate(cur.avgFirst), prevOf(before.avgFirst)],
         ["First timers who never returned", dc.never, prevOf(db.never)],
         ["Never returned rate (%)", rate(dc.neverRate), prevOf(db.neverRate)],
@@ -95,15 +97,15 @@ export function reportTables(R: Report): ExportTable[] {
     },
     {
       id: "followups-group", title: TABLE_TITLES["followups-group"],
-      note: "Started = follow-ups created in the period. Contacts made and Integrated = logged or marked in the period. Overdue = pending more than 3 days, or contacted with no new contact for 14+ days, at the end of the period.",
-      columns: ["Group", "Leader", "Started", "Contacts made", "Integrated", "Overdue", "Avg days to first contact"],
-      rows: R.fuByGroup.map((r) => [r.name, r.leader, r.started, r.contacts, r.integrated, r.overdue, rate(r.avgFirst)]),
+      note: "Started = follow-ups created in the period. Contacts made and Closed = logged or closed in the period. Overdue = needs a first contact for more than 3 days, or in progress with no new contact for 14+ days, at the end of the period. Pastoral Care follow-ups are listed under the Pastoral Care member responsible.",
+      columns: ["Virtual cell, group or Pastoral Care member", "Leader", "Started", "Contacts made", "Closed", "Overdue", "Avg days to first contact"],
+      rows: R.fuByGroup.map((r) => [r.name, r.leader, r.started, r.contacts, r.closed, r.overdue, rate(r.avgFirst)]),
     },
     {
       id: "followups-touchpoint", title: TABLE_TITLES["followups-touchpoint"],
-      note: "The same measures grouped by touchpoint.",
-      columns: ["Touchpoint", "Started", "Contacts made", "Integrated", "Overdue", "Avg days to first contact"],
-      rows: R.fuByTouchpoint.map((r) => [r.name, r.started, r.contacts, r.integrated, r.overdue, rate(r.avgFirst)]),
+      note: "The same measures grouped by kind of follow-up (Pastoral Care, virtual cell, and older homogeneous group and fellowship ones).",
+      columns: ["Kind of follow-up", "Started", "Contacts made", "Closed", "Overdue", "Avg days to first contact"],
+      rows: R.fuByTouchpoint.map((r) => [r.name, r.started, r.contacts, r.closed, r.overdue, rate(r.avgFirst)]),
     },
     {
       id: "never-returned", title: TABLE_TITLES["never-returned"],
@@ -144,13 +146,13 @@ export function reportTables(R: Report): ExportTable[] {
     {
       id: "group", title: TABLE_TITLES.group,
       note: "Homogeneous groups. Everyone on record today.",
-      columns: ["Group", "People", "% of everyone"],
+      columns: ["Homogeneous group", "People", "% of everyone"],
       rows: b.groupRows.map((g) => [g.label, g.count, rate(g.pct)]),
     },
     {
       id: "cell", title: TABLE_TITLES.cell,
       note: "Virtual cells (newcomers, max 5) and home cells (members). Everyone on record today.",
-      columns: ["Cell or group", "Type", "People", "Capacity"],
+      columns: ["Virtual cell or home cell", "Type", "People", "Capacity"],
       rows: b.cellRows.map((c) => [c.name, c.type, c.people, c.capacity]),
     },
     {
@@ -158,6 +160,12 @@ export function reportTables(R: Report): ExportTable[] {
       note: "Serving = workers + ministers. Interested = other people who chose the department. Difference = interested minus serving. The pastor is general and not in a department.",
       columns: ["Department", "Workers", "Ministers", "Serving", "Interested", "Interested minus serving"],
       rows: w.departmentRows.map((d) => [d.name, d.workers, d.ministers, d.serving, d.interested, d.gap]),
+    },
+    {
+      id: "closed-not-integrated", title: TABLE_TITLES["closed-not-integrated"],
+      note: "People whose follow-ups are all closed and who have not joined a serving department, a home cell or a fellowship. Today, not affected by the period.",
+      columns: ["Name", "Phone", "Stage", "Pastoral Care member", "Virtual cell", "Last closed"],
+      rows: R.closedNotIntegrated.map((x) => [x.name, x.phone, x.stageLabel, x.pastoral, x.cell, x.lastClosed]),
     },
     {
       id: "no-home-cell", title: TABLE_TITLES["no-home-cell"],
@@ -174,12 +182,12 @@ export function peopleTable(people: PersonView[], describe: string): ExportTable
   return {
     id: "people",
     title: TABLE_TITLES.people,
-    note: `Everyone on the People page${describe ? ` (${describe})` : ""}, sorted by surname. Cell = the home cell for members and the virtual cell for newcomers. Age group comes from the birth year when there is one.`,
-    columns: ["Surname", "First name", "Phone", "Email", "Address", "Gender", "Marital status", "Branch", "Age group", "How heard", "Stage", "Department", "Cell", "Group", "Visits", "Last seen"],
+    note: `Everyone on the People page${describe ? ` (${describe})` : ""}, sorted by surname. Virtual cell or home cell = the home cell for members and the virtual cell for newcomers. Age group comes from the birth year when there is one. Integrated = joined a serving department, a home cell or a fellowship.`,
+    columns: ["Surname", "First name", "Phone", "Email", "Address", "Gender", "Marital status", "Branch", "Age group", "How heard", "Stage", "Integrated", "Department", "Virtual cell or home cell", "Homogeneous group", "Fellowship", "Pastoral Care member", "Visits", "Last seen"],
     rows: people.map((p) => [
       p.surname, p.first_name, p.phone, p.email, p.address, p.gender === "male" ? "Male" : "Female", MARITAL_LABEL[toMarital(p.marital_status)],
       p.branch, p.ageGroup ? AGE_GROUP_LABEL[p.ageGroup] : null, p.how_heard ? (p.how_heard === "others" && p.how_heard_other ? `Others: ${p.how_heard_other}` : HOW_HEARD_LABEL[p.how_heard]) : null,
-      p.stage.replace("_", " "), p.deptName, (isMemberStage(p.stage) ? p.homeCell?.name : p.cell?.name) ?? null, p.group?.name ?? null, p.visits, p.lastSeen,
+      p.stage.replace("_", " "), p.integrated ? "Yes" : "No", p.deptName, (isMemberStage(p.stage) ? p.homeCell?.name : p.cell?.name) ?? null, p.group?.name ?? null, p.fellowship?.name ?? null, p.pastoralCare?.name ?? null, p.visits, p.lastSeen,
     ]),
   };
 }
@@ -198,19 +206,19 @@ export function birthdaysTable(rows: BirthdayRow[], tab: string, describe: strin
 
 /** The leader table from Oversight, as rows for the Excel and PDF exports. */
 export function oversightTable(o: OversightData): ExportTable {
-  const filt = [o.filters.type ? `group type: ${KIND_LABEL[o.filters.type as keyof typeof KIND_LABEL] ?? o.filters.type}` : "", o.filters.q ? `leader search: "${o.filters.q}"` : ""].filter(Boolean).join(", ");
+  const filt = [o.filters.type ? `type of virtual cell or group: ${KIND_LABEL[o.filters.type as keyof typeof KIND_LABEL] ?? o.filters.type}` : "", o.filters.q ? `leader search: "${o.filters.q}"` : ""].filter(Boolean).join(", ");
   return {
     id: "oversight",
     title: TABLE_TITLES.oversight,
-    note: `How each leader is following up their people, sorted by overdue. Contacted = follow-ups they logged a contact on in the period; Integrated = integrated in the period; Overdue = pending more than 3 days, or contacted with no new contact for 14+ days, at the end of the period; Integration rate = integrated by the end of the period of all their follow-ups; No activity = open follow-ups and no contact logged for ${NO_ACTIVITY_DAYS}+ days. Contacts are credited to the person who logged them; older contacts with no recorded author are credited to the group's leader. ${filt ? "Filters: " + filt + "." : ""}`.trim(),
-    columns: ["Leader", "Groups", "Types", "People", "Contacted", "Integrated", "Overdue", "Last activity", "Avg days to first contact", "Integration rate (%)", "Flag", "Missed service", "Missed: contacted", "Missed: overdue", "Missed: returned"],
+    note: `How each leader is following up their people, sorted by overdue. Contacted = follow-ups they logged a contact on in the period; Closed = closed in the period; Overdue = needs a first contact for more than 3 days, or in progress with no new contact for 14+ days, at the end of the period; Share closed = closed by the end of the period of all their follow-ups; No activity = open follow-ups and no contact logged for ${NO_ACTIVITY_DAYS}+ days. Contacts are credited to the person who logged them; older contacts with no recorded author are credited to the group's leader. ${filt ? "Filters: " + filt + "." : ""}`.trim(),
+    columns: ["Leader", "Virtual cells and groups", "Types", "People", "Contacted", "Closed", "Overdue", "Last activity", "Avg days to first contact", "Share closed (%)", "Flag", "Missed service", "Missed: contacted", "Missed: overdue", "Missed: returned"],
     rows: o.rows.map((r) => [
       r.name,
       r.groups.map((g) => g.name).join("; "),
       [...new Set(r.groups.map((g) => KIND_LABEL[g.kind]))].join("; "),
       r.people,
       r.tracksFollowUps ? r.contacted : null,
-      r.tracksFollowUps ? r.integrated : null,
+      r.tracksFollowUps ? r.closed : null,
       r.tracksFollowUps ? r.overdue : null,
       r.lastActivity,
       r.tracksFollowUps ? r.avgFirst : null,

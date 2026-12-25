@@ -1,7 +1,7 @@
 import type {
-  ContactLog, Department, FollowUp, Group, Person, Role, RoleHistory, Service, Snapshot, Touchpoint,
+  ContactLog, Department, FollowUp, FollowUpStatus, Group, Person, Role, RoleHistory, Service, Snapshot, Touchpoint,
 } from "./types";
-import { addDays, diffDays, fmtShort } from "./dates";
+import { addDays, addMonths, diffDays, fmtShort } from "./dates";
 import { isOverdueAt } from "./followup-rules";
 import { effectiveAgeGroup, type AgeGroup } from "./person-info";
 import { activeSubmissionsByService } from "./attendance-core";
@@ -23,12 +23,11 @@ export const STAGE_LABEL: Record<Stage, string> = {
   member: "Member", worker: "Worker", minister: "Minister", pastor: "Pastor",
 };
 export const TOUCHPOINT_LABEL: Record<Touchpoint, string> = {
-  pastoral_care: "Pastoral Care", cell: "Virtual Cell", homogeneous: "Homogeneous Group", fellowship: "Fellowship",
-};
-export const FELLOWSHIP = {
-  single: "Singles Fellowship", married: "Married Fellowship", male: "Men's Fellowship", female: "Women's Fellowship",
+  pastoral_care: "Pastoral Care", cell: "Virtual cell", homogeneous: "Homogeneous group", fellowship: "Fellowship",
 };
 export const CELL_SIZE = 5;
+/** A virtual cell follow-up stays open this many months from the day the person was first put in a virtual cell, then closes by itself. */
+export const CELL_FOLLOW_UP_MONTHS = 6;
 export { OVERDUE_DAYS } from "./followup-rules"; // the overdue rule lives in lib/followup-rules.ts
 
 /**
@@ -63,12 +62,27 @@ export type PersonView = Person & {
   deptName: string | null; // the serving department
   interestDeptName: string | null; // the department they want to join
   ageGroup: AgeGroup | null; // from the birth year when there is one (so it stays right), otherwise the recorded age group
-  cell: Group | null; group: Group | null; homeCell: Group | null;
+  cell: Group | null; group: Group | null; homeCell: Group | null; fellowship: Group | null;
+  pastoralCare: { id: string; name: string } | null; // the Pastoral Care member or Coordinator responsible for them
+  integrated: boolean; // joined a serving department, a home cell or a fellowship
+  closedNotIntegrated: boolean; // has follow-ups, every one is closed, and they are not Integrated
 };
-export type FollowUpView = FollowUp & {
+export type FollowUpView = Omit<FollowUp, "status"> & {
+  /** Needs first contact (pending), In progress (contacted) or Closed. A virtual cell follow-up past its 6 months reads Closed. */
+  status: FollowUpStatus;
+  /** When it closed: the day someone closed it, or the end of the 6 months. null while open. */
+  closedAt: string | null;
+  autoClosed: boolean; // closed by the 6 months, not by a person
   person: PersonView; group: Group | null; label: string; ageDays: number;
+  /** Who is responsible: the Pastoral Care person for Pastoral Care, the group's leader for the others. */
+  responsible: string | null;
   overdue: boolean; unassigned: boolean; logs: ContactLog[]; sinceContact: number | null; // days since the newest contact
 };
+/** What the scope rules need to know about a follow-up. */
+export const followUpScope = (f: { group_id: string | null; touchpoint: string; person: { pastoral_care_id: string | null } }) =>
+  ({ group_id: f.group_id, touchpoint: f.touchpoint, pastoral_care_id: f.person.pastoral_care_id });
+/** A newcomer (first, second or third timer) is "unassigned" while they have no Pastoral Care person or no virtual cell. */
+export const isNewcomerPerson = (p: { role: Role; visits: number }) => p.role === "attendee" && p.visits <= 3;
 export type Model = ReturnType<typeof buildModel>;
 
 export function buildModel(s: Snapshot, today: string) {
@@ -89,6 +103,7 @@ export function buildModel(s: Snapshot, today: string) {
     (roleHistoryBy.get(h.person_id) ?? roleHistoryBy.set(h.person_id, []).get(h.person_id)!).push(h);
   }
 
+  const personNameById = new Map(s.people.map((p) => [p.id, p.full_name]));
   const people: PersonView[] = s.people.map((p) => {
     const dates = (visitsBy.get(p.id) ?? []).sort();
     const visits = dates.length;
@@ -101,6 +116,10 @@ export function buildModel(s: Snapshot, today: string) {
       cell: p.cell_id ? groupById.get(p.cell_id) ?? null : null,
       group: p.group_id ? groupById.get(p.group_id) ?? null : null,
       homeCell: p.home_cell_id ? groupById.get(p.home_cell_id) ?? null : null,
+      fellowship: p.fellowship_id ? groupById.get(p.fellowship_id) ?? null : null,
+      pastoralCare: p.pastoral_care_id && personNameById.has(p.pastoral_care_id) ? { id: p.pastoral_care_id, name: personNameById.get(p.pastoral_care_id)! } : null,
+      integrated: !!p.integrated_at,
+      closedNotIntegrated: false, // set below, once the follow-ups are known
     };
   }).sort((a, b) => a.surname.localeCompare(b.surname) || a.first_name.localeCompare(b.first_name) || a.full_name.localeCompare(b.full_name)); // sorted by surname
   const personById = new Map(people.map((p) => [p.id, p]));
@@ -113,14 +132,21 @@ export function buildModel(s: Snapshot, today: string) {
     if (!person) return [];
     const group = f.group_id ? groupById.get(f.group_id) ?? null : null;
     const ageDays = diffDays(today, f.created_at);
-    const unassigned = !group && (f.touchpoint === "cell" || f.touchpoint === "homogeneous");
+    const unassigned = f.touchpoint === "pastoral_care" ? !person.pastoral_care_id : !group && (f.touchpoint === "cell" || f.touchpoint === "homogeneous");
     const label = f.touchpoint === "pastoral_care" ? "Pastoral Care"
-      : group ? group.name : f.touchpoint === "cell" ? "Virtual Cell (not assigned)" : f.touchpoint === "homogeneous" ? "Group (not assigned)" : "Fellowship";
+      : group ? group.name : f.touchpoint === "cell" ? "Virtual cell (not assigned)" : f.touchpoint === "homogeneous" ? "Homogeneous group (not assigned)" : "Fellowship";
     const logs = (logsByFu.get(f.id) ?? []).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    // Closed: by hand (old rows say "integrated"), or, for a virtual cell follow-up, once 6 months have passed since the person was first put in a virtual cell.
+    const stored: FollowUpStatus = f.status === "integrated" ? "closed" : f.status;
+    const autoDate = f.touchpoint === "cell" && person.virtual_cell_assigned_at ? addMonths(person.virtual_cell_assigned_at.slice(0, 10), CELL_FOLLOW_UP_MONTHS) : null;
+    const autoClosed = stored !== "closed" && !!autoDate && autoDate <= today;
+    const status: FollowUpStatus = autoClosed ? "closed" : stored;
+    const closedAt = stored === "closed" ? (f.closed_at ?? f.integrated_at ?? null) : autoClosed ? autoDate : null;
     return [{
-      ...f, person, group, label, ageDays, unassigned, logs,
+      ...f, status, closedAt, autoClosed, person, group, label, ageDays, unassigned, logs,
+      responsible: f.touchpoint === "pastoral_care" ? person.pastoralCare?.name ?? null : group?.leader_name ?? null,
       sinceContact: logs[0] ? Math.max(0, diffDays(today, logs[0].created_at)) : null,
-      overdue: isOverdueAt({ status: f.status, created_at: f.created_at, integrated_at: f.integrated_at, unassigned, logs }, today),
+      overdue: isOverdueAt({ status, created_at: f.created_at, closedAt, unassigned, logs }, today),
     }];
   });
   const order = ["pastoral_care", "cell", "homogeneous", "fellowship"];
@@ -151,7 +177,21 @@ export function buildModel(s: Snapshot, today: string) {
   const windowStart = series[0]?.date ?? today;
   const cohort = people.filter((p) => p.role !== "member" && p.first_visit_date >= windowStart && diffDays(today, p.first_visit_date) >= 14);
   const returned = cohort.filter((p) => p.visits >= 2).length;
-  const open = followUps.filter((f) => f.status !== "integrated");
+  const open = followUps.filter((f) => f.status !== "closed");
+
+  // "Closed, not integrated": has follow-ups, every one is closed, and the person is not Integrated.
+  for (const p of people) {
+    const mine = followUpsByPerson.get(p.id) ?? [];
+    p.closedNotIntegrated = mine.length > 0 && mine.every((f) => f.status === "closed") && !p.integrated;
+  }
+  const unassignedPeople = people.filter((p) => isNewcomerPerson(p) && (!p.pastoral_care_id || !p.cell_id));
+  // What a virtual cell leader sees about Pastoral Care: Not assigned / Not yet contacted by X / Contacted by X on a date.
+  const pastoralStatusBy = new Map<string, string>();
+  for (const p of people) {
+    if (!p.pastoralCare) { pastoralStatusBy.set(p.id, "Not assigned"); continue; }
+    const last = (followUpsByPerson.get(p.id) ?? []).find((f) => f.touchpoint === "pastoral_care")?.logs[0];
+    pastoralStatusBy.set(p.id, last ? `Contacted by ${p.pastoralCare.name} on ${fmtShort(last.created_at)}` : `Not yet contacted by ${p.pastoralCare.name}`);
+  }
 
   const cohorts = series.slice(-8).map((sv) => {
     const grp = people.filter((p) => p.role !== "member" && p.first_visit_date === sv.date);
@@ -189,6 +229,7 @@ export function buildModel(s: Snapshot, today: string) {
     homeCells: s.groups.filter((g) => g.kind === "home_cell"),
     homogeneous: s.groups.filter((g) => g.kind === "homogeneous"),
     fellowships: s.groups.filter((g) => g.kind === "fellowship"),
+    unassignedPeople, pastoralStatusBy,
     latestService: services[services.length - 1] ?? null,
     kpis: {
       total: people.length,
@@ -198,24 +239,17 @@ export function buildModel(s: Snapshot, today: string) {
       cohortSize: cohort.length,
       openFollowUps: open.length,
       overdue: followUps.filter((f) => f.overdue).length,
-      unassigned: followUps.filter((f) => f.unassigned && f.status === "pending").length,
+      unassigned: unassignedPeople.length,
+      closedNotIntegrated: people.filter((p) => p.closedNotIntegrated).length,
       newThisWeek: people.filter((p) => latest && p.first_visit_date >= addDays(latest.date, -3) && p.role === "attendee" && p.visits <= 1).length,
     },
   };
 }
 
-/** Fellowship membership is not stored: it follows gender and marital status (Singles / Married, Men's / Women's). */
-export function isInFellowship(name: string, p: { gender: string; marital_status: string }): boolean {
-  return name === FELLOWSHIP.single ? p.marital_status === "single"
-    : name === FELLOWSHIP.married ? p.marital_status === "married"
-    : name === FELLOWSHIP.male ? p.gender === "male"
-    : name === FELLOWSHIP.female ? p.gender === "female" : false;
-}
-
-/** The people in a cell or group: by cell, home cell or group id; fellowships by gender / marital status. */
+/** The people in a virtual cell, home cell, homogeneous group or fellowship (each is chosen on the person's profile). */
 export function membersOfGroup(m: Model, g: Group): PersonView[] {
   if (g.kind === "cell") return m.people.filter((p) => p.cell_id === g.id);
   if (g.kind === "home_cell") return m.people.filter((p) => p.home_cell_id === g.id);
   if (g.kind === "homogeneous") return m.people.filter((p) => p.group_id === g.id);
-  return m.people.filter((p) => isInFellowship(g.name, p));
+  return m.people.filter((p) => p.fellowship_id === g.id); // chosen by hand on the profile
 }

@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { KeyRound, MoreHorizontal, X } from "lucide-react";
 import { LogoutButton } from "@/components/logout-button";
-import { barTabs, isActive, moreLinks, type NavUser } from "@/components/nav-items";
+import { badgeFor, badgeWord, barTabs, isActive, moreLinks, type NavUser } from "@/components/nav-items";
 
 /**
  * Navigation for small screens (below 768px): a tab bar fixed to the bottom, and a "More" bottom sheet with the other pages and the account.
- * The sidebar takes over from 768px up. The active tab is a filled blue pill (aria-current="page"); Follow-ups carries a small red badge.
+ * The sidebar takes over from 768px up. The active tab is a filled blue pill (aria-current="page"); Follow-ups and Unassigned carry a small red badge.
  */
 export function BottomBar({ user }: { user: NavUser }) {
   const path = usePathname();
@@ -34,10 +34,10 @@ export function BottomBar({ user }: { user: NavUser }) {
         <ul className="flex">
           {tabs.map(({ href, label, icon: Icon }) => {
             const active = isActive(path, href);
-            const badge = href === "/follow-ups" ? user.overdue : 0;
+            const badge = badgeFor(user, href);
             return (
               <li key={href} className="min-w-0 flex-1">
-                <Link href={href} aria-current={active ? "page" : undefined} aria-label={badge > 0 ? `${label}, ${badge} overdue` : undefined} className={pill(active)}>
+                <Link href={href} aria-current={active ? "page" : undefined} aria-label={badge > 0 ? `${label}, ${badge} ${badgeWord(href)}` : undefined} className={pill(active)}>
                   <span className="relative">
                     <Icon size={20} aria-hidden />
                     {badge > 0 && (

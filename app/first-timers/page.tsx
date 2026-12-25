@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { requireFullAccess } from "@/lib/auth";
+import { requireAssigner } from "@/lib/auth";
 import { CheckCircle2 } from "lucide-react";
 import { loadModel } from "@/lib/db";
 import { fmtLong, fmtShort } from "@/lib/dates";
 import type { Stage } from "@/lib/compute";
 import { AddFirstTimerModal } from "@/components/add-first-timer-modal";
 import { EmailNotices } from "@/components/email-notices";
-import { Card, Empty, PageHeader, PersonLink, Progress, StageBadge, td, tdSn, th } from "@/components/ui";
+import { Card, Empty, IntegratedBadge, PageHeader, PersonLink, Progress, StageBadge, td, tdSn, th } from "@/components/ui";
 import { PagedTable } from "@/components/paged-table";
 
 const TABS: { key: string; label: string; stages: Stage[] }[] = [
@@ -18,7 +18,7 @@ const TABS: { key: string; label: string; stages: Stage[] }[] = [
 
 export default async function FirstTimers({ searchParams }: { searchParams: Promise<{ tab?: string; added?: string; notice?: string }> }) {
   const { tab = "all", added: addedId, notice } = await searchParams;
-  await requireFullAccess(); // login + role check on the server (the proxy is only a first gate)
+  await requireAssigner(); // full access, or the Pastoral Care Coordinator (checked on the server; the proxy is only a first gate)
   const m = await loadModel();
   const newcomers = m.people.filter((p) => p.role === "attendee" && p.visits <= 3);
   const added = addedId ? m.personById.get(addedId) : null;
@@ -28,15 +28,16 @@ export default async function FirstTimers({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="First timers" subtitle="Follow each newcomer through Pastoral Care, their cell, group and fellowship until they are integrated.">
+      <PageHeader title="First timers" subtitle="Newcomers and where each one stands: Pastoral Care, virtual cell, and whether they have joined a department, home cell or fellowship.">
         <AddFirstTimerModal services={serviceOptions} defaultServiceId={m.latestService?.id ?? ""} />
       </PageHeader>
       <EmailNotices batch={notice} />
       {added && (
         <div className="mb-5 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
           <CheckCircle2 size={16} aria-hidden />
-          <span><strong>{added.full_name}</strong> registered. Follow-ups were created for Pastoral Care, cell, group and fellowship.</span>
-          <Link href={`/people/${added.id}`} className="ml-auto font-medium underline">Open profile</Link>
+          <span><strong>{added.full_name}</strong> registered. Pastoral Care and Virtual cell follow-ups were created. Choose their Pastoral Care member and virtual cell from Unassigned.</span>
+          <Link href="/unassigned" className="ml-auto font-medium underline">Unassigned</Link>
+          <Link href={`/people/${added.id}`} className="font-medium underline">Open profile</Link>
         </div>
       )}
       <div className="mb-4 flex flex-wrap gap-2">
@@ -55,7 +56,7 @@ export default async function FirstTimers({ searchParams }: { searchParams: Prom
           <div className="overflow-x-auto">
             <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
                 <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th><th className={th}>First visit</th>
-                <th className={th}>Visits</th><th className={th}>Integration progress</th><th className={th}>Wants to join</th>
+                <th className={th}>Visits</th><th className={th}>Pastoral Care member</th><th className={th}>Virtual cell</th><th className={th}>Follow-ups</th><th className={th}>Integrated</th><th className={th}>Wants to join</th>
               </tr></thead>} rows={rows.map((p, i) => (
                   <tr key={p.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
@@ -63,7 +64,10 @@ export default async function FirstTimers({ searchParams }: { searchParams: Prom
                     <td className={td}><StageBadge stage={p.stage} /></td>
                     <td className={`${td} num text-ink-2`}>{fmtShort(p.first_visit_date)}</td>
                     <td className={`${td} num`}>{p.visits}</td>
+                    <td className={`${td} text-ink-2`}>{p.pastoralCare?.name ?? <span className="font-medium text-amber-800">Not assigned</span>}</td>
+                    <td className={`${td} text-ink-2`}>{p.cell?.name ?? <span className="font-medium text-amber-800">Not assigned</span>}</td>
                     <td className={td}><Progress fus={m.followUpsByPerson.get(p.id) ?? []} /></td>
+                    <td className={td}><IntegratedBadge integrated={p.integrated} /></td>
                     <td className={`${td} text-ink-2`}>{p.interestDeptName ?? "–"}</td>
                   </tr>
                 ))} />

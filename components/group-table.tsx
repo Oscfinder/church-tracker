@@ -21,7 +21,7 @@ export function GroupTable({ rows, empty, leaders }: { rows: GroupRow[]; empty: 
     <div className="overflow-x-auto">
       <PagedTable label="cells and groups" tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
           <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Leader</th>
-          <th className={th}>Members</th><th className={th}>First timers integrated</th><th className={th}>Actions</th>
+          <th className={th}>Members</th><th className={th}>Follow-ups closed</th><th className={th}>Actions</th>
         </tr></thead>} rows={rows.length === 0 ? [<tr key="empty"><td colSpan={6} className="py-8 text-center text-sm text-ink-3">{empty}</td></tr>] : rows.map((r, i) => (
             <tr key={r.id} onClick={() => router.push(`/groups/${r.id}`)} className="cursor-pointer hover:bg-background/60">
               <td className={tdSn}>{i + 1}</td>

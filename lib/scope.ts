@@ -1,53 +1,85 @@
 import type { Group } from "./types";
-import { isInFellowship } from "./compute";
+import { isMemberStage, type Stage } from "./compute";
 
-// What a leader may see and do, worked out once from the groups they lead (groups.leader_id = their person id).
-// Pastor, minister and pastoral team are "full": no limits. Pure functions, so pages and server actions share exactly the same rules.
+// What a person may see and do, worked out once from their login and the groups they lead (groups.leader_id = their person id).
+// Admin, pastor and minister are "full": no limits. A Pastoral Care member sees only the people assigned to them; the Coordinator also sees
+// every newcomer and every Pastoral Care follow-up. Pure functions, so pages and server actions share exactly the same rules.
 
-/** The fields of a person that decide whether a leader's groups include them. */
-export type PersonScopeFields = { cell_id: string | null; home_cell_id: string | null; group_id: string | null; gender: string; marital_status: string };
+/** The fields of a person that decide whether someone's scope includes them. */
+export type PersonScopeFields = {
+  cell_id: string | null; home_cell_id: string | null; group_id: string | null; fellowship_id: string | null;
+  pastoral_care_id: string | null; role: string;
+};
+
+/** The fields of a follow-up that decide whether someone may act on it. `pastoral_care_id` is the one on the follow-up's person. */
+export type FollowUpScopeFields = { group_id: string | null; touchpoint: string; pastoral_care_id: string | null };
+
+export type PastoralScope = { kind: "member" | "coordinator"; personId: string };
 
 export type Scope = {
   full: boolean;
-  /** The groups this person leads (empty for full access). */
+  /** Set for a Pastoral Care member or Coordinator, null for everyone else. */
+  pastoral: PastoralScope | null;
+  /** The groups this person leads (empty for full access and for Pastoral Care logins). */
   groups: Group[];
   /** Mark attendance: full access, or leading a virtual cell or a home cell. */
   canTakeAttendance: boolean;
-  /** Follow-ups: full access, or leading a virtual cell, homogeneous group or fellowship. */
+  /** The Follow-ups page: full access, a Pastoral Care login, or leading a virtual cell, homogeneous group or fellowship. */
   canFollowUp: boolean;
-  /** Open this person's profile (read-only) and see them in lists: they belong to any group the leader leads. */
+  /** Assign a Pastoral Care member and a virtual cell, see Unassigned and First timers: full access and the Coordinator. */
+  canAssign: boolean;
+  /** Open this person's profile and see them in lists. */
   canSeePerson: (p: PersonScopeFields) => boolean;
   /** Mark this person present: they are in one of the leader's virtual cells or home cells. */
   canMarkAttendance: (p: PersonScopeFields) => boolean;
   /** Place this person in a department: full access, or the leader of the virtual cell they are in, when they are a Member (4+ visits, not serving yet). */
   canPlace: (p: { cell_id: string | null; stage: string }) => boolean;
+  /** Set this person's home cell: full access, or the leader of their virtual cell once they are a Member (home cells are for members). */
+  canSetHomeCell: (p: { cell_id: string | null; stage: string }) => boolean;
+  /** Set this person's Fellowship, or tick "added to the group chat": full access, or the leader of their virtual cell. */
+  canManageOwnCellPerson: (p: { cell_id: string | null }) => boolean;
   /** Open this group's page. */
   canSeeGroup: (groupId: string) => boolean;
-  /** Log a contact on, or integrate, a follow-up: it belongs to a group the leader leads. */
-  canActOnFollowUp: (f: { group_id: string | null }) => boolean;
+  /** Log a contact on, or close, a follow-up. (Closing has more rules: see lib/actions.ts closeFollowUp.) */
+  canActOnFollowUp: (f: FollowUpScopeFields) => boolean;
+  /** See this follow-up in a list: everything the person can act on, plus (for the Coordinator) every Pastoral Care follow-up. */
+  canSeeFollowUp: (f: FollowUpScopeFields) => boolean;
 };
 
-export function buildScope(groups: Group[], full: boolean): Scope {
+export function buildScope(groups: Group[], full: boolean, pastoral: PastoralScope | null = null): Scope {
   const of = (kind: Group["kind"]) => groups.filter((g) => g.kind === kind);
   const cells = of("cell"), homeCells = of("home_cell"), homogeneous = of("homogeneous"), fellowships = of("fellowship");
   const ids = (list: Group[]) => new Set(list.map((g) => g.id));
-  const cellIds = ids(cells), homeIds = ids(homeCells), homoIds = ids(homogeneous);
-  const followUpGroupIds = new Set([...cellIds, ...homoIds, ...ids(fellowships)]);
+  const cellIds = ids(cells), homeIds = ids(homeCells), homoIds = ids(homogeneous), fellowshipIds = ids(fellowships);
+  const followUpGroupIds = new Set([...cellIds, ...homoIds, ...fellowshipIds]);
   const ledIds = ids(groups);
+  const mine = (p: { pastoral_care_id: string | null }) => !!pastoral && p.pastoral_care_id === pastoral.personId;
+  const coordinator = pastoral?.kind === "coordinator";
+
+  const inOwnCell = (p: { cell_id: string | null }) => !!p.cell_id && cellIds.has(p.cell_id);
+  const actOn = (f: FollowUpScopeFields) =>
+    full || (f.touchpoint === "pastoral_care" ? mine(f) : !!f.group_id && followUpGroupIds.has(f.group_id));
 
   return {
     full,
+    pastoral,
     groups: full ? [] : groups,
     canTakeAttendance: full || cells.length > 0 || homeCells.length > 0,
-    canFollowUp: full || followUpGroupIds.size > 0,
+    canFollowUp: full || !!pastoral || followUpGroupIds.size > 0,
+    canAssign: full || coordinator,
     canSeePerson: (p) => full
-      || (!!p.cell_id && cellIds.has(p.cell_id))
+      || inOwnCell(p)
       || (!!p.home_cell_id && homeIds.has(p.home_cell_id))
       || (!!p.group_id && homoIds.has(p.group_id))
-      || fellowships.some((g) => isInFellowship(g.name, p)),
-    canMarkAttendance: (p) => full || (!!p.cell_id && cellIds.has(p.cell_id)) || (!!p.home_cell_id && homeIds.has(p.home_cell_id)),
-    canPlace: (p) => full || (p.stage === "member" && !!p.cell_id && cellIds.has(p.cell_id)),
+      || (!!p.fellowship_id && fellowshipIds.has(p.fellowship_id))
+      || mine(p)
+      || (coordinator && p.role === "attendee"),
+    canMarkAttendance: (p) => full || inOwnCell(p) || (!!p.home_cell_id && homeIds.has(p.home_cell_id)),
+    canPlace: (p) => full || (p.stage === "member" && inOwnCell(p)),
+    canSetHomeCell: (p) => full || (isMemberStage(p.stage as Stage) && inOwnCell(p)),
+    canManageOwnCellPerson: (p) => full || inOwnCell(p),
     canSeeGroup: (id) => full || ledIds.has(id),
-    canActOnFollowUp: (f) => full || (!!f.group_id && followUpGroupIds.has(f.group_id)),
+    canActOnFollowUp: actOn,
+    canSeeFollowUp: (f) => actOn(f) || (coordinator && f.touchpoint === "pastoral_care"),
   };
 }

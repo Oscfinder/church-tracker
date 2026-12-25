@@ -9,7 +9,7 @@ import { MissedTable } from "@/components/missed-table";
 import { MISSED_OVERDUE_DAYS, openItems } from "@/lib/missed-service";
 import { loadAuthors } from "@/lib/users";
 import { fmtShort } from "@/lib/dates";
-import { Card, Empty, PageHeader, PersonLink, Stat, StageBadge, StatusPill, btn, field, td, tdSn, th } from "@/components/ui";
+import { Card, ClosedNotIntegratedBadge, Empty, IntegratedBadge, PageHeader, PersonLink, Stat, StageBadge, StatusPill, btn, field, td, tdSn, th } from "@/components/ui";
 import { SubmitButton } from "@/components/spinner";
 import { PagedTable } from "@/components/paged-table";
 
@@ -43,9 +43,36 @@ export default async function MyPeople() {
     ? openItems(m.missed).filter((i) => ledCellIds.has(i.cellId)).sort((a, b) => Number(b.overdue) - Number(a.overdue) || Number(a.status === "contacted") - Number(b.status === "contacted") || a.startDate.localeCompare(b.startDate))
     : [];
 
+  // A Pastoral Care member or Coordinator: the people assigned to them.
+  const assigned = scope.pastoral ? m.people.filter((p) => p.pastoral_care_id === scope.pastoral!.personId).sort((a, b) => b.first_visit_date.localeCompare(a.first_visit_date)) : [];
+
   return (
     <>
-      <PageHeader title="My people" subtitle={`Welcome, ${user.name}. You are signed in as ${ROLE_LABEL[user.role]}. Here are the people in the groups you lead.`} />
+      <PageHeader title="My people" subtitle={`Welcome, ${user.name}. You are signed in as ${ROLE_LABEL[user.role]}. ${scope.pastoral ? "Here are the people assigned to you." : "Here are the people in the groups you lead."}`} />
+
+      {scope.pastoral && (
+        <Card className="mb-10 !p-0">
+          {assigned.length === 0 ? <Empty>No one is assigned to you yet.{scope.pastoral.kind === "coordinator" ? " You can assign people from Unassigned." : ""}</Empty> : (
+            <div className="overflow-x-auto">
+              <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" label="people" head={<thead className="border-b border-line"><tr>
+                  <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Phone</th><th className={th}>Virtual cell</th><th className={th}>Pastoral Care follow-up</th><th className={th}>Integrated</th>
+                </tr></thead>} rows={assigned.map((p, i) => {
+                    const f = (m.followUpsByPerson.get(p.id) ?? []).find((x) => x.touchpoint === "pastoral_care");
+                    return (
+                      <tr key={p.id} className={f?.overdue ? "bg-red-50/60" : "hover:bg-background/60"}>
+                        <td className={tdSn}>{i + 1}</td>
+                        <td className={td}><PersonLink id={p.id} name={p.full_name} /></td>
+                        <td className={`${td} text-ink-2`}>{p.phone ? <a href={`tel:${p.phone}`} className="hover:text-brand">{p.phone}</a> : "–"}</td>
+                        <td className={`${td} text-ink-2`}>{p.cell?.name ?? "–"}</td>
+                        <td className={td}>{f ? <StatusPill status={f.status} overdue={f.overdue} /> : <span className="text-ink-3">–</span>}</td>
+                        <td className={td}>{p.closedNotIntegrated ? <ClosedNotIntegratedBadge /> : <IntegratedBadge integrated={p.integrated} />}</td>
+                      </tr>
+                    );
+                  })} />
+            </div>
+          )}
+        </Card>
+      )}
 
       {ledCellIds.size > 0 && (
         <section className="mb-10">
@@ -67,7 +94,7 @@ export default async function MyPeople() {
             {toPlace.length === 0 ? <Empty>No one is waiting to be placed.</Empty> : (
               <div className="overflow-x-auto">
                 <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                    <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Cell</th><th className={th}>Member since</th><th className={th}>Wants to join</th><th className={th}>Place in department</th>
+                    <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Virtual cell</th><th className={th}>Member since</th><th className={th}>Wants to join</th><th className={th}>Place in department</th>
                   </tr></thead>} rows={toPlace.map((p, i) => (
                       <tr key={p.id} className="hover:bg-background/60">
                         <td className={tdSn}>{i + 1}</td>
@@ -94,7 +121,7 @@ export default async function MyPeople() {
       )}
 
       {led.length === 0 ? (
-        <Card><Empty>{scope.full ? "You are not set as the leader of any group. Everyone is under Cells & Groups." : "You are not set as the leader of any group yet. A pastor can do this from Cells & Groups."}</Empty></Card>
+        scope.pastoral ? null : <Card><Empty>{scope.full ? "You are not set as the leader of any group. Everyone is under Church structure." : "You are not set as the leader of any group yet. A pastor can do this from Church structure."}</Empty></Card>
       ) : (
         <div className="space-y-10">
           {led.map((g) => {
@@ -102,7 +129,7 @@ export default async function MyPeople() {
             const fus = m.followUps.filter((f) => f.group_id === g.id);
             const followUpOf = new Map(fus.map((f) => [f.person_id, f]));
             const contacted = fus.filter((f) => f.status === "contacted").length;
-            const integrated = fus.filter((f) => f.status === "integrated").length;
+            const integrated = fus.filter((f) => f.status === "closed").length;
             const overdue = fus.filter((f) => isOverdue(f, m.today)).length;
             const tracksFollowUps = g.kind !== "home_cell"; // home cells are for attendance only
 
@@ -117,17 +144,19 @@ export default async function MyPeople() {
 
                 <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                   <Stat label="Members" value={members.length} />
-                  <Stat label="Contacted" value={tracksFollowUps ? contacted : "–"} hint={tracksFollowUps ? "Contact logged, not yet integrated" : "No follow-ups for home cells"} />
-                  <Stat label="Integrated" value={tracksFollowUps ? integrated : "–"} hint={tracksFollowUps && fus.length ? `of ${fus.length} follow-ups` : undefined} />
+                  <Stat label="Contacted" value={tracksFollowUps ? contacted : "–"} hint={tracksFollowUps ? "Contact logged, not yet closed" : "No follow-ups for home cells"} />
+                  <Stat label="Closed" value={tracksFollowUps ? integrated : "–"} hint={tracksFollowUps && fus.length ? `of ${fus.length} follow-ups` : undefined} />
                   <Stat label="Overdue" value={tracksFollowUps ? overdue : "–"} tone={overdue ? "warn" : undefined}
-                    hint={tracksFollowUps ? "Pending 3+ days, or no contact for 14+ days" : undefined} />
+                    hint={tracksFollowUps ? "No first contact for 3+ days, or no contact for 14+ days" : undefined} />
                 </div>
 
                 <Card className="mt-4 !p-0">
                   {members.length === 0 ? <Empty>No one is in this group yet.</Empty> : (
                     <div className="overflow-x-auto">
                       <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                          <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Phone</th><th className={th}>Stage</th>
+                          <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Phone</th><th className={th}>Stage</th><th className={th}>Integrated</th>
+                          {g.kind === "cell" && <th className={th}>Group chat</th>}
+                          {tracksFollowUps && <th className={th}>Pastoral Care</th>}
                           {tracksFollowUps && <th className={th}>Follow-up</th>}
                         </tr></thead>} rows={members.map((p, i) => {
                             const f = followUpOf.get(p.id);
@@ -138,6 +167,9 @@ export default async function MyPeople() {
                                 <td className={td}><PersonLink id={p.id} name={p.full_name} /></td>
                                 <td className={`${td} text-ink-2`}>{p.phone ? <a href={`tel:${p.phone}`} className="hover:text-brand">{p.phone}</a> : "–"}</td>
                                 <td className={td}><StageBadge stage={p.stage} /></td>
+                                <td className={td}><IntegratedBadge integrated={p.integrated} /></td>
+                                {g.kind === "cell" && <td className={`${td} text-xs text-ink-2`}>{p.group_chat_added_at ? `Added ${fmtShort(p.group_chat_added_at.slice(0, 10))}` : <span className="text-amber-800">Not yet added</span>}</td>}
+                                {tracksFollowUps && <td className={`${td} text-xs text-ink-2`}>{m.pastoralStatusBy.get(p.id) ?? "–"}</td>}
                                 {tracksFollowUps && <td className={td}>{f ? <StatusPill status={f.status} overdue={over} /> : <span className="text-ink-3">{"–"}</span>}</td>}
                               </tr>
                             );

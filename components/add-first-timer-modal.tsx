@@ -41,7 +41,7 @@ export function AddFirstTimerModal({ services, defaultServiceId, returnTo = "fir
             <input id="ft_phone" name="phone" type="tel" className={field} /></div>
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="ft_email">Email (optional)</label>
             <input id="ft_email" name="email" type="email" pattern="[^\s@]+@[^\s@]+\.[^\s@]+" title="An email address such as name@example.com" className={field} />
-            <p className="mt-1 text-xs text-ink-3">If they give one, they get a short welcome email, and their leaders and Pastoral Care are told.</p></div>
+            <p className="mt-1 text-xs text-ink-3">If they give one, they get a short welcome email, and Pastoral Care is told.</p></div>
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="ft_address">Address</label>
             <input id="ft_address" name="address" type="text" className={field} /></div>
           <div className="grid grid-cols-2 gap-3">
@@ -63,7 +63,7 @@ export function AddFirstTimerModal({ services, defaultServiceId, returnTo = "fir
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>
             <SubmitButton className={btn} pendingLabel="Registering…">Register</SubmitButton>
           </div>
-          <p className="text-xs text-ink-3">Pastoral Care gets them first, then the cell leader, group leader and fellowships. Singles and Married fellowships are only for people who are Single or Married.</p>
+          <p className="text-xs text-ink-3">Two follow-ups are created, Pastoral Care and Virtual cell. Nobody is assigned automatically: choose the Pastoral Care member and the virtual cell afterwards, from Unassigned.</p>
         </form>
       </dialog>
     </>

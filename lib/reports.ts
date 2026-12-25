@@ -87,10 +87,12 @@ export type Metrics = {
   workerAll: number; workerFrom: number; workerBase: number; workerRate: number | null;
   ministerAll: number; ministerFrom: number; ministerBase: number; ministerRate: number | null;
   // follow-ups
-  overdue: number; started: number; contacts: number; integrated: number; avgFirst: number | null;
+  overdue: number; started: number; contacts: number; closed: number; avgFirst: number | null;
+  // people who joined a serving department, a home cell or a fellowship in the period (Integrated is about the person, not the follow-up)
+  integratedPeople: number;
 };
 
-export type FuRow = { key: string; name: string; leader: string | null; started: number; contacts: number; integrated: number; overdue: number; avgFirst: number | null };
+export type FuRow = { key: string; name: string; leader: string | null; started: number; contacts: number; closed: number; overdue: number; avgFirst: number | null };
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
 const mean = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
@@ -117,7 +119,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
   const presentOn = new Map<string, number>();
   for (const dates of m.visitsBy.values()) for (const d of dates) presentOn.set(d, (presentOn.get(d) ?? 0) + 1);
 
-  // Overdue on date X: the shared rule (pending more than 3 days, or contacted with no new contact for 14+ days).
+  // Overdue on date X: the shared rule (needs a first contact for more than 3 days, or in progress with no new contact for 14+ days).
   const overdueAt = (f: FollowUpView, X: string) => isOverdueAt(f, X);
 
   const firstContactDays = (f: FollowUpView) => {
@@ -134,7 +136,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
     return {
       started: started.length,
       contacts: fus.reduce((n, f) => n + f.logs.filter((l) => inP(l.created_at, p)).length, 0),
-      integrated: fus.filter((f) => f.status === "integrated" && inP(f.integrated_at, p)).length,
+      closed: fus.filter((f) => f.status === "closed" && inP(f.closedAt, p)).length,
       overdue: fus.filter((f) => overdueAt(f, p.end)).length,
       avgFirst: r1(mean(days)),
     };
@@ -158,7 +160,9 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
     const ministerFrom = toMinister.filter((id) => workersAtStart.has(id)).length;
 
     const fu = fuStats(m.followUps, p);
+    const integratedPeople = m.people.filter((x) => inP(x.integrated_at, p)).length;
     return {
+      integratedPeople,
       newFirstTimers: cohort.length, services: services.length, avgAttendance: r1(mean(counts)),
       converted: converted.length, convRate: pct(converted.length, cohort.length), avgDays: r1(mean(days)),
       workerAll: toWorker.length, workerFrom, workerBase: membersAtStart.size, workerRate: pct(workerFrom, membersAtStart.size),
@@ -198,12 +202,12 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
     for (const f of m.followUps) (groups.get(keyOf(f)) ?? groups.set(keyOf(f), []).get(keyOf(f))!).push(f);
     return [...groups.entries()]
       .map(([k, fus]) => ({ key: k, name: nameOf(fus[0]), leader: leaderOf(fus[0]), ...fuStats(fus, period) }))
-      .filter((r) => r.started || r.contacts || r.integrated || r.overdue)
+      .filter((r) => r.started || r.contacts || r.closed || r.overdue)
       .sort((a, b) => b.started - a.started || a.name.localeCompare(b.name));
   };
   const fuByGroup = rowsBy(
-    (f) => f.group_id ?? `tp:${f.touchpoint}`,
-    (f) => f.group?.name ?? (f.touchpoint === "pastoral_care" ? "Pastoral Care team" : "Not assigned yet"),
+    (f) => (f.touchpoint === "pastoral_care" ? `pc:${f.person.pastoral_care_id ?? "none"}` : f.group_id ?? `tp:${f.touchpoint}`),
+    (f) => (f.touchpoint === "pastoral_care" ? `Pastoral Care: ${f.responsible ?? "not assigned yet"}` : f.group?.name ?? "Not assigned yet"),
     (f) => f.group?.leader_name ?? null,
   );
   const fuByTouchpoint = rowsBy((f) => f.touchpoint, (f) => TOUCHPOINT_LABEL[f.touchpoint], () => null);
@@ -282,7 +286,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
     .sort((a, b) => (a.label === "No address" ? 1 : b.label === "No address" ? -1 : b.count - a.count || a.label.localeCompare(b.label)));
   const groupRows = [
     ...m.homogeneous.map((g) => ({ label: g.name, count: countWhere((x) => x.group_id === g.id) })),
-    { label: "Not in a group", count: countWhere((x) => !x.group_id) },
+    { label: "Not in a homogeneous group", count: countWhere((x) => !x.group_id) },
   ].map((r) => ({ ...r, pct: share(r.count) }));
   const cellRows = [
     ...m.cells.map((c) => ({ name: c.name, type: "Virtual cell", people: countWhere((x) => x.cell_id === c.id), capacity: CELL_SIZE as number | null })),
@@ -328,7 +332,14 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
   const noHomeCell = everyone.filter((x) => isMemberStage(x.stage) && !x.home_cell_id)
     .map((x) => ({ id: x.id, name: x.full_name, phone: x.phone, stageLabel: STAGE_LABEL[x.stage], memberSince: x.memberSince }));
 
+  // Closed, not integrated: every follow-up is closed and the person has not joined a serving department, a home cell or a fellowship (today).
+  const closedNotIntegrated = m.people.filter((x) => x.closedNotIntegrated).map((x) => {
+    const fus = m.followUpsByPerson.get(x.id) ?? [];
+    return { id: x.id, name: x.full_name, phone: x.phone, stageLabel: STAGE_LABEL[x.stage], pastoral: x.pastoralCare?.name ?? null, cell: x.cell?.name ?? null, lastClosed: fus.map((f) => f.closedAt).filter((d): d is string => !!d).sort().pop() ?? null };
+  }).sort((a, b) => (b.lastClosed ?? "").localeCompare(a.lastClosed ?? ""));
+
   const phase2 = {
+    closedNotIntegrated,
     lapseDays: LAPSE_DAYS,
     drop: { cur: dropMetrics(dCur), before: dropMetrics(dBefore), stopRows, topStop, neverList, lapsedList },
     breakdown: { total: everyone.length, gender, marital, genderStatus, areas, groupRows, cellRows },
@@ -337,8 +348,8 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
   };
 
   // Does the previous period have any recorded data to compare with?
-  const compare = before.services > 0 || before.newFirstTimers > 0 || before.contacts > 0 || before.integrated > 0;
-  const hasActivity = cur.services > 0 || cur.newFirstTimers > 0 || cur.contacts > 0 || cur.integrated > 0 || cur.workerAll > 0 || cur.ministerAll > 0;
+  const compare = before.services > 0 || before.newFirstTimers > 0 || before.contacts > 0 || before.closed > 0;
+  const hasActivity = cur.services > 0 || cur.newFirstTimers > 0 || cur.contacts > 0 || cur.closed > 0 || cur.integratedPeople > 0 || cur.workerAll > 0 || cur.ministerAll > 0;
 
   return { key, period, prev, error, cur, before, trend, newPeople, bucketUnit: period.days <= 100 ? "week" : "month", cohortRows, funnel, fuByGroup, fuByTouchpoint, hasActivity, compare, ...phase2 };
 }

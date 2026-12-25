@@ -3,6 +3,7 @@ import { isOverdueAt } from "./followup-rules";
 import { STAGE_LABEL, membersOfGroup, type FollowUpView, type Model } from "./compute";
 import type { Period } from "./reports";
 import type { AttendanceSubmission, ContactLog, Group } from "./types";
+import type { PastoralPerson } from "./users";
 import { missedStatusAt } from "./missed-service";
 
 // Pastoral oversight: how each group leader is following up their people. Everything here is read-only and computed from the
@@ -27,7 +28,7 @@ export type Authors = Map<string, string>;
 /** The person a contact is credited to: whoever logged it, or (older rows, or an author we cannot find) the leader of the group. */
 export function creditedTo(log: ContactLog, f: FollowUpView, authors: Authors): string | null {
   const author = log.logged_by ? authors.get(log.logged_by) : undefined;
-  return author ?? f.group?.leader_id ?? null;
+  return author ?? f.group?.leader_id ?? (f.touchpoint === "pastoral_care" ? f.person.pastoral_care_id : null) ?? null;
 }
 
 export type LeaderMetrics = {
@@ -39,16 +40,16 @@ export type LeaderMetrics = {
   tracksFollowUps: boolean;
   /** Follow-ups of their groups created by the end of the period. */
   followUps: number;
-  /** Not yet integrated at the end of the period. */
+  /** Not yet closed at the end of the period. */
   open: number;
   /** Follow-ups this person logged a contact on during the period (any group; credited by who logged it). */
   contacted: number;
-  /** Follow-ups integrated during the period. */
-  integrated: number;
+  /** Follow-ups closed during the period. */
+  closed: number;
   /** Overdue at the end of the period. */
   overdue: number;
-  /** Follow-ups integrated by the end of the period, and the share of all their follow-ups that is. */
-  integratedByEnd: number;
+  /** Follow-ups closed by the end of the period, and the share of all their follow-ups that is. */
+  closedByEnd: number;
   rate: number | null;
   /** Date of the newest contact credited to them (up to the end of the period). */
   lastActivity: string | null;
@@ -79,9 +80,9 @@ export function leaderMetrics(m: Model, groups: Group[], period: Period, personI
   for (const g of groups) for (const p of membersOfGroup(m, g)) people.add(p.id);
 
   const created = fus.filter((f) => day(f.created_at) <= period.end);
-  const integratedBy = (f: FollowUpView) => f.status === "integrated" && (!f.integrated_at || day(f.integrated_at) <= period.end);
-  const open = created.filter((f) => !integratedBy(f));
-  const integratedByEnd = created.filter(integratedBy);
+  const closedBy = (f: FollowUpView) => f.status === "closed" && (!f.closedAt || day(f.closedAt) <= period.end);
+  const open = created.filter((f) => !closedBy(f));
+  const closedByEnd = created.filter(closedBy);
 
   // Activity is about the person: every contact credited to them, whichever group it was on.
   const credited = m.followUps.flatMap((f) => f.logs.filter((l) => creditedTo(l, f, authors) === personId).map((l) => ({ f, l })));
@@ -105,10 +106,10 @@ export function leaderMetrics(m: Model, groups: Group[], period: Period, personI
     followUps: created.length,
     open: open.length,
     contacted: new Set(credited.filter(({ l }) => inP(l.created_at, period)).map(({ f }) => f.id)).size,
-    integrated: fus.filter((f) => f.status === "integrated" && f.integrated_at && inP(f.integrated_at, period)).length,
+    closed: fus.filter((f) => f.status === "closed" && f.closedAt && inP(f.closedAt, period)).length,
     overdue: fus.filter((f) => isOverdueAt(f, period.end)).length,
-    integratedByEnd: integratedByEnd.length,
-    rate: pct(integratedByEnd.length, created.length),
+    closedByEnd: closedByEnd.length,
+    rate: pct(closedByEnd.length, created.length),
     lastActivity,
     daysSinceActivity,
     noActivity: open.length > 0 && (daysSinceActivity === null || daysSinceActivity >= NO_ACTIVITY_DAYS),
@@ -140,8 +141,19 @@ export type AttendanceRow = {
 };
 export type AttendanceCheck = { service: { id: string; date: string; type: string } | null; rows: AttendanceRow[]; notSubmitted: number };
 
+/** One Pastoral Care member or Coordinator: how many people they have, and how their follow-ups stand. */
+export type PastoralRow = { id: string | null; name: string; isCoordinator: boolean; assigned: number; open: number; needsContact: number; overdue: number };
+/** A virtual cell with people the leader has not yet ticked as added to the group chat. */
+export type GroupChatRow = { id: string; name: string; leader: string | null; missing: number; total: number };
+
 export type OversightData = {
   period: Period;
+  /** Pastoral Care workload (today): people assigned to each Pastoral Care member and Coordinator, and newcomers nobody looks after yet. */
+  pastoral: PastoralRow[];
+  /** Virtual cells with people not yet added to the group chat (today). */
+  groupChat: GroupChatRow[];
+  /** People whose follow-ups are all closed and who are not Integrated (today). */
+  closedNotIntegrated: number;
   filters: { type: string; q: string };
   rows: LeaderRow[];
   summary: { leaders: number; leadersWithOpen: number; open: number; overdue: number; rate: number | null; noActivity: number };
@@ -182,7 +194,7 @@ export function attendanceCheck(m: Model): AttendanceCheck {
   return { service: { id: latest.id, date: latest.service_date, type: latest.type }, rows, notSubmitted: rows.filter((r) => r.status === "not_submitted" || r.status === "partial").length };
 }
 
-export function buildOversight(m: Model, period: Period, filters: { type: string; q: string }, authors: Authors = new Map()): OversightData {
+export function buildOversight(m: Model, period: Period, filters: { type: string; q: string }, authors: Authors = new Map(), team: PastoralPerson[] = []): OversightData {
   const q = filters.q.trim().toLowerCase();
   const rows: LeaderRow[] = [];
   for (const [id, groups] of groupsByLeader(m)) {
@@ -209,8 +221,29 @@ export function buildOversight(m: Model, period: Period, filters: { type: string
   };
   const groupsWithoutLeader = m.groups.filter((g) => g.kind !== "home_cell" && !g.leader_id && m.followUps.some((f) => f.group_id === g.id)).length;
 
+  // Pastoral Care workload, so the work is shared fairly: today's numbers, not affected by the period.
+  const pcFus = m.followUps.filter((f) => f.touchpoint === "pastoral_care");
+  const pastoral: PastoralRow[] = team.map((t) => {
+    const mine = pcFus.filter((f) => f.person.pastoral_care_id === t.personId && f.status !== "closed");
+    return {
+      id: t.personId, name: t.name, isCoordinator: t.role === "pastoral_coordinator",
+      assigned: m.people.filter((p) => p.pastoral_care_id === t.personId).length,
+      open: mine.length, needsContact: mine.filter((f) => f.status === "pending").length, overdue: mine.filter((f) => f.overdue).length,
+    };
+  }).sort((a, b) => b.assigned - a.assigned || a.name.localeCompare(b.name));
+  const nobody = m.unassignedPeople.filter((p) => !p.pastoral_care_id).length;
+  if (nobody > 0) pastoral.push({ id: null, name: "Not assigned to anyone yet", isCoordinator: false, assigned: nobody, open: 0, needsContact: 0, overdue: 0 });
+
+  const groupChat: GroupChatRow[] = m.cells.map((c) => {
+    const inCell = m.people.filter((p) => p.cell_id === c.id);
+    return { id: c.id, name: c.name, leader: c.leader_name, missing: inCell.filter((p) => !p.group_chat_added_at).length, total: inCell.length };
+  }).filter((r) => r.missing > 0).sort((a, b) => b.missing - a.missing || a.name.localeCompare(b.name));
+
   return {
     period,
+    pastoral,
+    groupChat,
+    closedNotIntegrated: m.kpis.closedNotIntegrated,
     filters,
     rows,
     summary: {
@@ -218,7 +251,7 @@ export function buildOversight(m: Model, period: Period, filters: { type: string
       leadersWithOpen: rows.filter((r) => r.open > 0).length,
       open: sum((r) => r.open),
       overdue: sum((r) => r.overdue),
-      rate: pct(sum((r) => r.integratedByEnd), created),
+      rate: pct(sum((r) => r.closedByEnd), created),
       noActivity: rows.filter((r) => r.noActivity).length,
     },
     reconcile,

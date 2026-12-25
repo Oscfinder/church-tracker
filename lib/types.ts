@@ -2,11 +2,20 @@
 export type Role = "attendee" | "member" | "minister" | "pastor";
 /** What role_history records: the roles above plus "worker" (someone placed in, or removed from, a department). */
 export type HistoryRole = Role | "worker";
-/** Login roles (app_users.role). Admin, pastor, minister and pastoral_team have full access (admin also stays out of the church lists); a leader's scope comes from the groups they lead. */
-export type AppRole = "admin" | "pastor" | "minister" | "pastoral_team" | "leader";
+/**
+ * Login roles (app_users.role). Admin, pastor and minister have full access (admin also stays out of the church lists).
+ * pastoral_coordinator assigns people and follows up. pastoral_team is shown as "Pastoral Care member" (the stored value is unchanged): it only
+ * sees the people assigned to it. A leader's scope comes from the groups they lead.
+ */
+export type AppRole = "admin" | "pastor" | "minister" | "pastoral_coordinator" | "pastoral_team" | "leader";
 export type AppUser = { id: string; person_id: string; role: AppRole; active: boolean; must_change_password: boolean; created_at: string };
 export type Touchpoint = "pastoral_care" | "cell" | "homogeneous" | "fellowship";
-export type FollowUpStatus = "pending" | "contacted" | "integrated";
+/** What the app works with: Needs first contact (pending), In progress (contacted) and Closed. */
+export type FollowUpStatus = "pending" | "contacted" | "closed";
+/** What the database may hold. Old rows say "integrated": the app reads them as "closed". */
+export type StoredFollowUpStatus = FollowUpStatus | "integrated";
+/** What a person joined to become Integrated. */
+export type IntegrationVia = "department" | "home_cell" | "fellowship";
 export type ContactMethod = "call" | "sms" | "visit" | "whatsapp";
 
 import type { AgeGroup, Decision, HowHeard, Marital } from "./person-info";
@@ -40,6 +49,19 @@ export type Person = {
   cell_id: string | null;
   group_id: string | null;
   home_cell_id: string | null;
+  fellowship_id: string | null; // chosen by hand (never worked out from gender or marital status)
+  /** The Pastoral Care member or Coordinator (a person with that login) responsible for this newcomer. */
+  pastoral_care_id: string | null;
+  /** When they were first put in a virtual cell. Set once, never reset by moving them. */
+  virtual_cell_assigned_at: string | null;
+  // Integrated = joined a serving department, a home cell or a fellowship (see lib/actions.ts markIntegrated)
+  integrated_at: string | null;
+  integrated_via: IntegrationVia | null;
+  integrated_into: string | null; // the name of what they joined, as it was then
+  integrated_by_name: string | null;
+  // Ticked by the virtual cell leader; it does not make anyone Integrated
+  group_chat_added_at: string | null;
+  group_chat_added_by_name: string | null;
   first_visit_date: string;
   created_at: string;
 };
@@ -58,9 +80,11 @@ export type FollowUp = {
   person_id: string;
   touchpoint: Touchpoint;
   group_id: string | null;
-  status: FollowUpStatus;
+  status: StoredFollowUpStatus;
   created_at: string;
-  integrated_at: string | null;
+  integrated_at: string | null; // old rows (before Closed): treated as the closed date
+  closed_at: string | null;
+  closed_by: string | null; // app_users.id
 };
 export type ContactLog = {
   id: string;
@@ -89,6 +113,12 @@ export type MissedServiceContact = {
   note: string | null;
   created_at: string;
   logged_by: string | null; // app_users.id
+};
+
+/** Every time someone was marked Integrated, or had it undone. */
+export type IntegrationLog = {
+  id: string; person_id: string; action: "integrated" | "undone"; via: IntegrationVia | null; into_name: string | null;
+  by_user: string | null; by_name: string; at: string;
 };
 
 export type Snapshot = {

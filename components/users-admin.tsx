@@ -12,9 +12,10 @@ const MODAL = "m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line
 const ROLE_OPTIONS = [
   { v: "admin", l: "Admin", hint: "Full access, including Users. Not listed as a person in People, Reports or Birthdays. Only an admin can create or change an admin" },
   { v: "pastor", l: "Pastor", hint: "Full access, including Users" },
-  { v: "minister", l: "Minister", hint: "Full access, including Users" },
-  { v: "pastoral_team", l: "Pastoral team", hint: "Full access, including Users" },
-  { v: "leader", l: "Leader", hint: "Sees only their own page for now; scope comes from the groups they lead" },
+  { v: "minister", l: "Minister", hint: "Full access, including Users. Cannot create or change Pastoral Care logins" },
+  { v: "pastoral_coordinator", l: "Pastoral Care Coordinator", hint: "Assigns people and follows up. Sees Unassigned, all Pastoral Care follow-ups and First timers. No Dashboard, Reports, Oversight or Users. Only an admin or pastor can create or change this login" },
+  { v: "pastoral_team", l: "Pastoral Care member", hint: "Follow-up only: sees just the first timers assigned to them. Only an admin or pastor can create or change this login" },
+  { v: "leader", l: "Leader", hint: "Sees the people and follow-ups of the groups they lead (virtual cell, home cell, homogeneous group or fellowship)" },
 ];
 
 export type PersonChoice = { id: string; label: string };
@@ -28,10 +29,10 @@ function Result({ error, ok }: { error?: string; ok?: string }) {
   );
 }
 
-function CreateForm({ people, onDone, canMakeAdmin }: { people: PersonChoice[]; onDone: () => void; canMakeAdmin: boolean }) {
+function CreateForm({ people, onDone, allowed }: { people: PersonChoice[]; onDone: () => void; allowed: string[] }) {
   const [state, action, pending] = useActionState(createLogin, {});
   const [who, setWho] = useState("");
-  const [role, setRole] = useState("pastoral_team");
+  const [role, setRole] = useState(allowed.includes("leader") ? "leader" : allowed[0] ?? "leader");
   const hint = ROLE_OPTIONS.find((r) => r.v === role)?.hint;
 
   return (
@@ -76,7 +77,7 @@ function CreateForm({ people, onDone, canMakeAdmin }: { people: PersonChoice[]; 
         <p className="mt-1 text-xs text-ink-3">At least {MIN_PASSWORD} characters. Share it with them; they can change it from the sidebar.</p></div>
       <div><label htmlFor="cl_role" className="mb-1 block text-xs font-medium text-ink-3">Role</label>
         <select id="cl_role" name="role" value={role} onChange={(e) => setRole(e.target.value)} className={field}>
-          {ROLE_OPTIONS.filter((r) => canMakeAdmin || r.v !== "admin").map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
+          {ROLE_OPTIONS.filter((r) => allowed.includes(r.v)).map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
         </select>
         <p className="mt-1 text-xs text-ink-3">{hint}</p></div>
 
@@ -90,7 +91,8 @@ function CreateForm({ people, onDone, canMakeAdmin }: { people: PersonChoice[]; 
 }
 
 /** Button + modal to create a login. The form is remounted on every close so it never shows an old result. */
-export function CreateLoginModal({ people, canMakeAdmin }: { people: PersonChoice[]; canMakeAdmin: boolean }) {
+/** `allowed` = the roles this user may give (the server checks again). */
+export function CreateLoginModal({ people, allowed }: { people: PersonChoice[]; allowed: string[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
   const close = () => dialog.current?.close();
@@ -98,7 +100,7 @@ export function CreateLoginModal({ people, canMakeAdmin }: { people: PersonChoic
     <>
       <button type="button" className={btn} onClick={() => dialog.current?.showModal()}><Plus size={15} aria-hidden /> Create login</button>
       <dialog ref={dialog} onClose={() => setRound((n) => n + 1)} onClick={(e) => { if (e.target === dialog.current) close(); }} className={MODAL}>
-        <CreateForm key={round} people={people} onDone={close} canMakeAdmin={canMakeAdmin} />
+        <CreateForm key={round} people={people} onDone={close} allowed={allowed} />
       </dialog>
     </>
   );
@@ -140,7 +142,7 @@ export function ResetPasswordModal({ userId, name }: { userId: string; name: str
 }
 
 /** Change someone else's role (asks first). Not shown for your own row: you cannot change your own role. */
-export function RoleChanger({ userId, name, role, canMakeAdmin }: { userId: string; name: string; role: string; canMakeAdmin: boolean }) {
+export function RoleChanger({ userId, name, role, allowed }: { userId: string; name: string; role: string; allowed: string[] }) {
   const [choice, setChoice] = useState(role);
   const label = (v: string) => ROLE_OPTIONS.find((r) => r.v === v)?.l ?? v;
   return (
@@ -148,7 +150,7 @@ export function RoleChanger({ userId, name, role, canMakeAdmin }: { userId: stri
       onSubmit={(e) => { if (choice === role || !window.confirm(`Change ${name} from ${label(role)} to ${label(choice)}? It applies the next time they open a page.`)) e.preventDefault(); }}>
       <input type="hidden" name="user_id" value={userId} />
       <select name="role" value={choice} onChange={(e) => setChoice(e.target.value)} aria-label={`Role for ${name}`} className={`${field} !w-auto !py-1 text-xs`}>
-        {ROLE_OPTIONS.filter((r) => canMakeAdmin || r.v !== "admin").map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
+        {ROLE_OPTIONS.filter((r) => allowed.includes(r.v) || r.v === role).map((r) => <option key={r.v} value={r.v} disabled={!allowed.includes(r.v)}>{r.l}</option>)}
       </select>
       <SubmitButton disabled={choice === role} className={`${btnGhost} !px-2.5 !py-1 text-xs`}>Change role</SubmitButton>
     </form>

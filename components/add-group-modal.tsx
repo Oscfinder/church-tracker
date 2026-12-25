@@ -22,7 +22,7 @@ export const LEADER_GROUPS = [
   { stage: "member", label: "Members" },
 ];
 
-/** "Add cell or group" modal for the Cells & Groups page. Fellowships are not listed: they follow gender and marital status. */
+/** "Add cell or group" modal for the Church structure page. Fellowships are not listed: the four are fixed, and each person is placed in one on their profile. */
 export function AddGroupModal({ leaders }: { leaders: Leader[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);

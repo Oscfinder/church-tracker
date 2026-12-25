@@ -1,5 +1,5 @@
 import type {
-  AppRole, Attendance, AttendanceSubmission, ContactLog, MissedServiceContact, Department, FollowUp, FollowUpStatus, Group, HistoryRole, Person, Role, RoleHistory, Service, Snapshot,
+  AppRole, Attendance, AttendanceSubmission, ContactLog, MissedServiceContact, Department, FollowUp, StoredFollowUpStatus, Group, HistoryRole, Person, Role, RoleHistory, Service, Snapshot,
 } from "./types";
 import { addDays, diffDays, lastSundayOnOrBefore } from "./dates";
 import { AGE_GROUPS, ageGroupFromAge, ageOn, type Decision } from "./person-info";
@@ -117,6 +117,9 @@ export function buildSeed(today: string): Snapshot {
       cell_id: null,
       group_id: null,
       home_cell_id: null,
+      fellowship_id: null, pastoral_care_id: null, virtual_cell_assigned_at: null,
+      integrated_at: null, integrated_via: null, integrated_into: null, integrated_by_name: null,
+      group_chat_added_at: null, group_chat_added_by_name: null,
       first_visit_date: firstDate,
       created_at: `${firstDate}T09:00:00Z`,
     });
@@ -235,7 +238,7 @@ export function buildSeed(today: string): Snapshot {
     ];
     mk.forEach(({ t, g }) => {
       const roll = r();
-      let status: FollowUpStatus = "pending";
+      let status: StoredFollowUpStatus = "pending";
       if (age > 0) {
         if (t === "pastoral_care") status = roll < 0.85 ? "integrated" : "contacted";
         else if (!g) status = "pending";
@@ -248,6 +251,7 @@ export function buildSeed(today: string): Snapshot {
       follow_ups.push({
         id, person_id: p.id, touchpoint: t, group_id: g, status, created_at: created,
         integrated_at: status === "integrated" ? clampTs(`${addDays(dates[start], 2 + Math.floor(r() * 4))}T14:00:00Z`) : null,
+        closed_at: null, closed_by: null,
       });
       if (status !== "pending") {
         const first = r() < 0.5 ? "call" : "sms";

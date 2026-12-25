@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireFullAccess, ROLE_LABEL, isFullAccess } from "@/lib/auth";
+import { requireFullAccess, ROLE_LABEL, ROLES, canManageLogin, isFullAccess } from "@/lib/auth";
 import { loadModel } from "@/lib/db";
 import { STAGE_LABEL } from "@/lib/compute";
 import { listLogins, type LoginRow } from "@/lib/users";
@@ -19,12 +19,12 @@ const EMAIL_STATUS: Record<string, { label: string; cls: string }> = {
   preview: { label: "Not sent (preview)", cls: "bg-sky-100 text-sky-900" },
 };
 const EMAIL_REASON: Record<string, string> = {
-  no_email: "Leader has no email", no_leader: "Group has no leader set", unchanged: "Already in this group", demo: "Demo mode: not sent",
+  no_email: "Leader has no email", no_leader: "Virtual cell or group has no leader set", unchanged: "Already in this virtual cell or group", demo: "Demo mode: not sent",
   no_key: "RESEND_API_KEY is not set", invalid_email: "Email address was not valid", not_configured: "PASTORAL_CARE_EMAIL is not set", duplicate: "Same address already emailed in this save",
 };
 
 export default async function Users() {
-  const me = await requireFullAccess(); // pastor, minister and pastoral team only
+  const me = await requireFullAccess(); // admin, pastor and minister only
 
   let logins: LoginRow[] = [];
   let problem: string | null = null;
@@ -37,14 +37,15 @@ export default async function Users() {
   let emails: EmailLogRow[] = [];
   try { emails = await recentEmails(20); } catch { /* the email log is optional on this screen */ }
 
+  const allowed = ROLES.filter((r) => canManageLogin(me.role, r)); // the roles this user may give out
   const m = await loadModel();
   const hasLogin = new Set(logins.map((l) => l.personId));
   const people = m.people.filter((p) => !hasLogin.has(p.id)).map((p) => ({ id: p.id, label: `${p.full_name} (${STAGE_LABEL[p.stage]})` }));
 
   return (
     <>
-      <PageHeader title="Users" subtitle="Who can log in, and what they can do. Pastors, ministers and the pastoral team see everything; leaders see only their own page for now.">
-        {!problem && <CreateLoginModal people={people} canMakeAdmin={me.role === "admin"} />}
+      <PageHeader title="Users" subtitle="Who can log in, and what they can do. The Admin, Pastors and Ministers see everything. Pastoral Care Coordinators and Pastoral Care members see only the first timers they work with; leaders see their own groups.">
+        {!problem && <CreateLoginModal people={people} allowed={allowed} />}
       </PageHeader>
 
       {problem ? (
@@ -72,9 +73,9 @@ export default async function Users() {
                       </td>
                       <td className={`${td} num whitespace-nowrap text-ink-2`}>{when(u.lastLogin)}</td>
                       <td className={td}>
-                        {u.role === "admin" && me.role !== "admin" ? <span className="text-xs text-ink-3">Only an admin can change this login</span> : (
+                        {!canManageLogin(me.role, u.role) ? <span className="text-xs text-ink-3">{u.role === "admin" ? "Only an admin can change this login" : "Only an admin or pastor can change this login"}</span> : (
                         <div className="flex flex-wrap items-center gap-2">
-                          {u.id !== me.id && <RoleChanger userId={u.id} name={u.name} role={u.role} canMakeAdmin={me.role === "admin"} />}
+                          {u.id !== me.id && <RoleChanger userId={u.id} name={u.name} role={u.role} allowed={allowed} />}
                           <ResetPasswordModal userId={u.id} name={u.name} />
                           <ActiveToggle userId={u.id} name={u.name} active={u.active} isSelf={u.id === me.id} />
                         </div>)}

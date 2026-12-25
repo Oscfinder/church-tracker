@@ -150,10 +150,10 @@ export function PeopleBreakdown({ R, qs }: P) {
       <FirstTimerDetails R={R} qs={qs} />
 
       {b.total > 0 && (
-        <Card title="Cells" className="mt-6 !p-0" action={<ExportLinks table="cell" qs={qs} />}>
+        <Card title="Virtual cells" className="mt-6 !p-0" action={<ExportLinks table="cell" qs={qs} />}>
           <div className="max-h-96 overflow-auto">
             <PagedTable quiet tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="sticky top-0 border-b border-line bg-surface"><tr>
-                <th className={th}>S/N</th><th className={th}>Cell</th><th className={th}>Type</th><th className={th}>People</th>
+                <th className={th}>S/N</th><th className={th}>Virtual cell</th><th className={th}>Type</th><th className={th}>People</th>
               </tr></thead>} rows={b.cellRows.map((c, i) => (
                   <tr key={c.name} className={`hover:bg-background/60 ${c.type === "Not assigned" ? "bg-amber-50/60" : ""}`}>
                     <td className={tdSn}>{i + 1}</td>

@@ -5,19 +5,14 @@ import { UserPlus, X } from "lucide-react";
 import { addMember } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
 import { SubmitButton } from "@/components/spinner";
-import { FELLOWSHIP } from "@/lib/compute";
-import { MARITAL, maritalFellowshipKey } from "@/lib/person-info";
+import { MARITAL } from "@/lib/person-info";
 import { BirthdayFields, NameFields } from "@/components/person-fields";
 import type { Department, Group } from "@/lib/types";
 
 /** "Add member" modal: registers an existing member directly (no first-timer follow-up flow). */
-export function AddMemberModal({ departments, groups, homeCells }: { departments: Department[]; groups: Group[]; homeCells: Group[] }) {
+export function AddMemberModal({ departments, groups, homeCells, fellowships }: { departments: Department[]; groups: Group[]; homeCells: Group[]; fellowships: Group[] }) {
   const [gender, setGender] = useState("male");
   const [marital, setMarital] = useState("single");
-  // Fellowships follow gender and marital status automatically (same rule as the Cells & Groups page).
-  // Singles / Married only for Single and Married people; Widowed and Divorced people are only in the Men's or Women's fellowship.
-  const maritalKey = maritalFellowshipKey(marital);
-  const fellowships = [...(maritalKey ? [FELLOWSHIP[maritalKey]] : []), gender === "male" ? FELLOWSHIP.male : FELLOWSHIP.female];
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const close = () => dialog.current?.close();
@@ -64,10 +59,11 @@ export function AddMemberModal({ departments, groups, homeCells }: { departments
               <option value="">Not assigned</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select></div>
-          <div className="rounded-lg bg-background px-3 py-2 text-xs text-ink-2">
-            <span className="font-medium text-ink-3">Fellowships: </span>{fellowships.join(" and ")}
-            <span className="text-ink-3"> (set by gender and status)</span>
-          </div>
+          <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="m_fellowship">Fellowship (optional)</label>
+            <select id="m_fellowship" name="fellowship_id" defaultValue="" className={field}>
+              <option value="">Not in a fellowship</option>
+              {fellowships.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select></div>
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="m_dept">Department they want to join (optional)</label>
             <select id="m_dept" name="interest_department_id" defaultValue="" className={field}>
               <option value="">None</option>
@@ -78,7 +74,7 @@ export function AddMemberModal({ departments, groups, homeCells }: { departments
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>
             <SubmitButton className={btn} pendingLabel="Adding…">Add member</SubmitButton>
           </div>
-          <p className="text-xs text-ink-3">Members are added directly. No first-timer follow-ups are created.</p>
+          <p className="text-xs text-ink-3">Members are added directly. No first-timer follow-ups are created. Joining a home cell makes them Integrated.</p>
         </form>
       </dialog>
     </>

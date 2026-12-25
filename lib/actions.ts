@@ -3,15 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb, loadModel } from "./db";
-import { authorizeAttendance, authorizeFollowUp, authorizePlacement, getScope, isFullAccess, requireFullAccess, requireUser } from "./auth";
+import { authorizeAttendance, authorizeFollowUp, authorizePlacement, getScope, isFullAccess, requireAssigner, requireFullAccess, requireUser, type AuthUser } from "./auth";
 import { cleanEmail } from "./email-core";
 import { newBatch } from "./email";
 import { noteInvalidEmail, notifyAssignment, notifyRegistration } from "./notify";
-import { CELL_SIZE, FELLOWSHIP } from "./compute";
+import { CELL_FOLLOW_UP_MONTHS, CELL_SIZE } from "./compute";
 import { isLockedForLeaders, loadActiveSubmissions } from "./attendance-lock";
-import { todayISO } from "./dates";
-import { birthdayColumns, makeFullName, maritalFellowshipKey, readBirthday, readFirstTimerDetails, tidyName, toMarital, type Marital } from "./person-info";
-import type { AttendanceSubmission, ContactMethod, FollowUp, Group, HistoryRole, Role } from "./types";
+import { addMonths, todayISO } from "./dates";
+import { birthdayColumns, makeFullName, readBirthday, readFirstTimerDetails, tidyName, toMarital } from "./person-info";
+import type { FormState } from "./auth-types";
+import type { AttendanceSubmission, ContactMethod, Group, HistoryRole, IntegrationVia, Role } from "./types";
 
 const refresh = () => revalidatePath("/", "layout");
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -21,8 +22,35 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data;
 }
 
+type Db = ReturnType<typeof getDb>;
+
+/** The fellowship id, only when it really is one of the four fellowships (otherwise null). */
+async function validFellowship(db: Db, id: string): Promise<string | null> {
+  if (!id) return null;
+  const g = check(await db.from("groups").select("*").eq("id", id).maybeSingle()) as { kind: string } | null;
+  return g?.kind === "fellowship" ? id : null;
+}
+
+/**
+ * Mark someone Integrated, because they joined a serving department, a home cell or a fellowship. It is stored once (who, when and what they joined);
+ * someone who is already Integrated keeps the first one. Every change is also written to integration_log.
+ */
+async function integrate(db: Db, personId: string, user: AuthUser, via: IntegrationVia, into: string) {
+  const p = check(await db.from("people").select("*").eq("id", personId).maybeSingle()) as { integrated_at: string | null } | null;
+  if (!p || p.integrated_at) return;
+  const at = new Date().toISOString();
+  check(await db.from("people").update({ integrated_at: at, integrated_via: via, integrated_into: into, integrated_by: user.id, integrated_by_name: user.name }).eq("id", personId));
+  check(await db.from("integration_log").insert({ person_id: personId, action: "integrated", via, into_name: into, by_user: user.id, by_name: user.name, at }));
+}
+
+/** Is this person a Pastoral Care member or a Coordinator with an active login? Only they can be responsible for a newcomer's Pastoral Care. */
+async function isPastoralPerson(db: Db, personId: string): Promise<boolean> {
+  const rows = check(await db.from("app_users").select("*").eq("person_id", personId).eq("active", true)) as { role: string }[];
+  return rows.some((r) => r.role === "pastoral_team" || r.role === "pastoral_coordinator");
+}
+
 export async function registerFirstTimer(fd: FormData) {
-  const user = await requireFullAccess();
+  const user = await requireAssigner(); // full access, or the Pastoral Care Coordinator
   const db = getDb();
   const surname = tidyName(str(fd, "surname")), firstName = tidyName(str(fd, "first_name"));
   if (!surname || !firstName) return; // both are required
@@ -47,22 +75,15 @@ export async function registerFirstTimer(fd: FormData) {
     age_group: (birthday.kind === "ok" && birthday.ageGroup) || details.age_group, // a birth year sets the age group
     role: "attendee",
     first_visit_date: svc?.service_date ?? todayISO(),
-  }).select().single()) as { id: string; gender: string; marital_status: string };
+  }).select().single()) as { id: string };
 
   if (serviceId) check(await db.from("attendance").insert({ person_id: person.id, service_id: serviceId }));
 
-  // Pastoral Care gets them first, then cell / homogeneous group / fellowships.
-  const groups = check(await db.from("groups").select("*")) as Group[];
-  const fel = (name: string) => groups.find((g) => g.kind === "fellowship" && g.name === name)?.id ?? null;
-  // Singles / Married fellowship follow-ups are only for Single and Married people. Widowed and Divorced people get just the Men's or Women's one.
-  const maritalKey = maritalFellowshipKey(person.marital_status);
-  const maritalFellowship = maritalKey ? fel(FELLOWSHIP[maritalKey]) : null;
+  // Two follow-ups only: Pastoral Care and Virtual cell. Nobody is assigned automatically: the Pastoral Care person and the virtual cell
+  // are chosen by hand (the person's profile, or the Unassigned screen). No homogeneous group or fellowship follow-up is created.
   const rows = [
     { touchpoint: "pastoral_care", group_id: null },
     { touchpoint: "cell", group_id: null },
-    { touchpoint: "homogeneous", group_id: null },
-    ...(maritalKey ? [{ touchpoint: "fellowship", group_id: maritalFellowship }] : []),
-    { touchpoint: "fellowship", group_id: fel(person.gender === "male" ? FELLOWSHIP.male : FELLOWSHIP.female) },
   ].map((r) => ({ ...r, person_id: person.id, status: "pending" }));
   const fus = check(await db.from("follow_ups").insert(rows).select()) as { id: string; touchpoint: string }[];
 
@@ -76,9 +97,7 @@ export async function registerFirstTimer(fd: FormData) {
   // Emails go out after the save has succeeded. Nothing here can undo it: a problem is logged and shown as a notice.
   try {
     if (email.invalid) await noteInvalidEmail(batch, name, person.id);
-    const fellowships = [maritalFellowship, fel(person.gender === "male" ? FELLOWSHIP.male : FELLOWSHIP.female)]
-      .map((gid) => groups.find((g) => g.id === gid)).filter((g): g is Group => !!g);
-    await notifyRegistration(batch, db, { id: person.id, full_name: name, phone: str(fd, "phone") || null, email: email.email }, fellowships);
+    await notifyRegistration(batch, db, { id: person.id, full_name: name, phone: str(fd, "phone") || null, email: email.email });
   } catch (e) {
     console.error("Email notifications failed:", e instanceof Error ? e.message : e);
   }
@@ -88,9 +107,9 @@ export async function registerFirstTimer(fd: FormData) {
   redirect(`/checkin?${serviceId ? `service=${serviceId}&` : ""}added=${person.id}&notice=${batch}`);
 }
 
-/** Add an existing member directly: role "member", no first-timer follow-ups. */
+/** Add an existing member directly: role "member", no first-timer follow-ups. Joining a home cell makes them Integrated. */
 export async function addMember(fd: FormData) {
-  await requireFullAccess();
+  const user = await requireFullAccess();
   const db = getDb();
   const surname = tidyName(str(fd, "surname")), firstName = tidyName(str(fd, "first_name"));
   const homeCellId = str(fd, "home_cell_id");
@@ -100,6 +119,7 @@ export async function addMember(fd: FormData) {
   const batch = newBatch();
   const email = cleanEmail(str(fd, "email"));
   const groupId = str(fd, "group_id") || null;
+  const fellowshipId = await validFellowship(db, str(fd, "fellowship_id"));
   const person = check(await db.from("people").insert({
     full_name: name,
     surname,
@@ -115,8 +135,11 @@ export async function addMember(fd: FormData) {
     home_cell_id: homeCellId,
     interest_department_id: str(fd, "interest_department_id") || null, // the department they want to join (not a serving department)
     group_id: groupId,
+    fellowship_id: fellowshipId,
     first_visit_date: todayISO(),
   }).select().single()) as { id: string };
+  // A member added to a home cell (or a fellowship) has joined one, so they are Integrated from the start.
+  await integrate(db, person.id, user, "home_cell", (check(await db.from("groups").select("*").eq("id", homeCellId).maybeSingle()) as { name: string } | null)?.name ?? "a home cell");
   check(await db.from("role_history").insert({ person_id: person.id, from_role: null, to_role: "member", changed_at: new Date().toISOString() }));
   // Tell the leaders of the home cell and (if chosen) the homogeneous group. The save is already done.
   try {
@@ -233,19 +256,40 @@ export async function logMissedContact(personId: string, serviceId: string, meth
 }
 
 export async function logContact(followUpId: string, method: ContactMethod, note: string) {
-  const user = await authorizeFollowUp(followUpId);
-  if (!user) return; // not a follow-up for a group this user leads
+  const auth = await authorizeFollowUp(followUpId);
+  if (!auth) return; // not a follow-up this user may act on
+  if (!["call", "sms", "visit", "whatsapp"].includes(method)) return;
   const db = getDb();
+  if (await isClosed(db, auth.followUp)) return; // a closed follow-up takes no more contacts
   // logged_by records who made the contact, so Oversight credits the person who did it
-  check(await db.from("contact_logs").insert({ follow_up_id: followUpId, method, note: note.trim() || null, logged_by: user.id }));
+  check(await db.from("contact_logs").insert({ follow_up_id: followUpId, method, note: String(note ?? "").trim() || null, logged_by: auth.user.id }));
   check(await db.from("follow_ups").update({ status: "contacted" }).eq("id", followUpId).eq("status", "pending"));
   refresh();
 }
 
-export async function markIntegrated(followUpId: string) {
-  if (!(await authorizeFollowUp(followUpId))) return; // not a follow-up for a group this user leads
+/** Closed by hand (old rows say "integrated"), or a virtual cell follow-up past its 6 months. */
+async function isClosed(db: ReturnType<typeof getDb>, fu: { touchpoint: string; status: string; person_id: string }): Promise<boolean> {
+  if (fu.status === "closed" || fu.status === "integrated") return true;
+  if (fu.touchpoint !== "cell") return false;
+  const p = check(await db.from("people").select("*").eq("id", fu.person_id).maybeSingle()) as { virtual_cell_assigned_at: string | null } | null;
+  return !!p?.virtual_cell_assigned_at && addMonths(p.virtual_cell_assigned_at.slice(0, 10), CELL_FOLLOW_UP_MONTHS) <= todayISO();
+}
+
+/**
+ * Close a follow-up. It never changes the person's stage or their Integrated badge, and Integrated never closes anything.
+ * Pastoral Care: only by hand, by the assigned Pastoral Care person (or full access), and only after at least one contact is logged (enforced here, not only by the grey button).
+ * Virtual cell: the cell's leader (or full access) can close it before its 6 months are up. Other follow-ups (older fellowship / group ones): their leader or full access.
+ */
+export async function closeFollowUp(followUpId: string) {
+  const auth = await authorizeFollowUp(followUpId);
+  if (!auth) return;
   const db = getDb();
-  check(await db.from("follow_ups").update({ status: "integrated", integrated_at: new Date().toISOString() }).eq("id", followUpId));
+  if (await isClosed(db, auth.followUp)) return;
+  if (auth.followUp.touchpoint === "pastoral_care") {
+    const logs = check(await db.from("contact_logs").select("id").eq("follow_up_id", followUpId).limit(1)) as unknown[];
+    if (!logs.length) return; // log a contact first
+  }
+  check(await db.from("follow_ups").update({ status: "closed", closed_at: new Date().toISOString(), closed_by: auth.user.id }).eq("id", followUpId));
   refresh();
 }
 
@@ -254,7 +298,7 @@ async function syncFollowUp(personId: string, touchpoint: "cell" | "homogeneous"
   check(await db.from("follow_ups").update({ group_id: groupId }).eq("person_id", personId).eq("touchpoint", touchpoint));
 }
 
-/** Add a virtual cell, home cell or homogeneous group. Fellowships are fixed (they follow gender and marital status). */
+/** Add a virtual cell, home cell or homogeneous group. The four fellowships are fixed. */
 export async function createGroup(fd: FormData) {
   await requireFullAccess();
   const db = getDb();
@@ -270,32 +314,7 @@ export async function createGroup(fd: FormData) {
   refresh();
 }
 
-/**
- * Move, remove or add the Singles / Married fellowship follow-up when a person's marital status changes.
- * Only Single and Married people have one. A follow-up that already has a logged contact is kept as it is (never moved or removed);
- * one with no contact moves to the new fellowship, or is removed if the new status has none (Widowed, Divorced).
- * Someone who has no follow-ups at all (for example a member added directly) is not put into the follow-up flow.
- */
-async function syncMaritalFellowship(db: ReturnType<typeof getDb>, personId: string, marital: Marital) {
-  const groups = check(await db.from("groups").select("*")) as Group[];
-  const fellowship = (n: string) => groups.find((g) => g.kind === "fellowship" && g.name === n)?.id ?? null;
-  const [singleId, marriedId] = [fellowship(FELLOWSHIP.single), fellowship(FELLOWSHIP.married)];
-  const key = maritalFellowshipKey(marital);
-  const targetId = key ? fellowship(FELLOWSHIP[key]) : null;
-  const mine = check(await db.from("follow_ups").select("*").eq("person_id", personId)) as FollowUp[];
-  if (!mine.length) return;
-  const current = mine.filter((f) => f.touchpoint === "fellowship" && !!f.group_id && (f.group_id === singleId || f.group_id === marriedId));
-  for (const f of current) {
-    if (f.group_id === targetId) continue;
-    const contacts = check(await db.from("contact_logs").select("*").eq("follow_up_id", f.id)) as { id: string }[];
-    if (contacts.length) continue; // it has a logged contact: keep it
-    if (targetId) check(await db.from("follow_ups").update({ group_id: targetId }).eq("id", f.id));
-    else check(await db.from("follow_ups").delete().eq("id", f.id));
-  }
-  if (!current.length && targetId) check(await db.from("follow_ups").insert({ person_id: personId, touchpoint: "fellowship", group_id: targetId, status: "pending" }));
-}
-
-/** Edit a person's own details. The Men's / Women's fellowship follow-up moves with gender; the Singles / Married one follows marital status (see syncMaritalFellowship). */
+/** Edit a person's own details. (The Fellowship is chosen by hand on the profile: gender and marital status no longer decide it.) */
 export async function updatePerson(fd: FormData) {
   await requireFullAccess();
   const db = getDb();
@@ -305,9 +324,9 @@ export async function updatePerson(fd: FormData) {
   const name = makeFullName(firstName, surname);
   const gender = str(fd, "gender") === "female" ? "female" : "male";
   const marital = toMarital(str(fd, "marital_status"));
-  const current = check(await db.from("people").select("*").eq("id", id).maybeSingle()) as { gender: string; marital_status: string; email: string | null } | null;
+  const current = check(await db.from("people").select("*").eq("id", id).maybeSingle()) as { email: string | null } | null;
   if (!current) return;
-  const [prevGender, prevMarital, prevEmail] = [current.gender, current.marital_status, current.email]; // read before the update (the demo store returns live rows)
+  const prevEmail = current.email; // read before the update (the demo store returns live rows)
   const email = cleanEmail(str(fd, "email")); // empty clears it; an invalid one is not saved (the old one stays)
   const details = readFirstTimerDetails(fd);
   const birthday = readBirthday(fd, todayISO());
@@ -328,13 +347,6 @@ export async function updatePerson(fd: FormData) {
 
   check(await db.from("groups").update({ leader_name: name }).eq("leader_id", id)); // keep the name shown for groups this person leads
 
-  if (prevGender !== gender) {
-    const groups = check(await db.from("groups").select("*")) as Group[];
-    const fellowship = (n: string) => groups.find((g) => g.kind === "fellowship" && g.name === n)?.id ?? null;
-    const fromId = fellowship(prevGender === "male" ? FELLOWSHIP.male : FELLOWSHIP.female), toId = fellowship(gender === "male" ? FELLOWSHIP.male : FELLOWSHIP.female);
-    if (fromId && toId) check(await db.from("follow_ups").update({ group_id: toId }).eq("person_id", id).eq("touchpoint", "fellowship").eq("group_id", fromId));
-  }
-  if (prevMarital !== marital) await syncMaritalFellowship(db, id, marital);
   refresh();
   if (email.invalid) {
     const batch = newBatch();
@@ -397,34 +409,147 @@ async function assignedTo(db: ReturnType<typeof getDb>, personId: string, before
   if (notified) redirect(`/people/${personId}?notice=${batch}`);
 }
 
+/**
+ * Put a newcomer in a virtual cell (max 5). Full access and the Coordinator can. The first time someone is put in a virtual cell the date is stored
+ * (virtual_cell_assigned_at, which starts the 6 months of the cell follow-up). Moving them to another virtual cell, or clearing and choosing again, never resets it.
+ */
+async function setCell(db: Db, personId: string, cellId: string | null): Promise<boolean> {
+  if (cellId) {
+    const g = check(await db.from("groups").select("*").eq("id", cellId).maybeSingle()) as { kind: string } | null;
+    if (g?.kind !== "cell") return false;
+    const members = check(await db.from("people").select("*").eq("cell_id", cellId)) as { id: string }[];
+    if (members.filter((m) => m.id !== personId).length >= CELL_SIZE) return false; // cells hold 5
+  }
+  const cur = check(await db.from("people").select("*").eq("id", personId).maybeSingle()) as { virtual_cell_assigned_at: string | null } | null;
+  if (!cur) return false;
+  check(await db.from("people").update({ cell_id: cellId, ...(cellId && !cur.virtual_cell_assigned_at ? { virtual_cell_assigned_at: new Date().toISOString() } : {}) }).eq("id", personId));
+  await syncFollowUp(personId, "cell", cellId);
+  return true;
+}
+
 export async function assignCell(fd: FormData) {
-  await requireFullAccess();
+  await requireAssigner();
   const db = getDb();
   const personId = str(fd, "person_id");
   const cellId = str(fd, "cell_id") || null;
-  if (cellId) {
-    const members = check(await db.from("people").select("*").eq("cell_id", cellId)) as { id: string }[];
-    if (members.filter((m) => m.id !== personId).length >= CELL_SIZE) return; // cells hold 5
-  }
+  if (!(await mayAssign(personId))) return;
   const before = await personBefore(db, personId, "cell_id"); // read first (the demo store returns live rows)
-  check(await db.from("people").update({ cell_id: cellId }).eq("id", personId));
-  await syncFollowUp(personId, "cell", cellId);
+  if (!(await setCell(db, personId, cellId))) return;
   await assignedTo(db, personId, before, cellId);
 }
 
-/** Home cells are for members and have no size limit. */
+/** The Coordinator may only touch people she can see (newcomers, and her own); full access may touch anyone. */
+async function mayAssign(personId: string): Promise<boolean> {
+  const scope = await getScope();
+  if (!scope.canAssign) return false;
+  if (scope.full) return true;
+  const p = check(await getDb().from("people").select("*").eq("id", personId).maybeSingle()) as Parameters<typeof scope.canSeePerson>[0] | null;
+  return !!p && scope.canSeePerson(p);
+}
+
+/** Choose the Pastoral Care member or Coordinator responsible for a newcomer. Full access and the Coordinator (who may choose herself). */
+export async function assignPastoralCare(fd: FormData) {
+  await requireAssigner();
+  const db = getDb();
+  const personId = str(fd, "person_id");
+  const pcId = str(fd, "pastoral_care_id") || null;
+  if (!(await mayAssign(personId))) return;
+  if (pcId && !(await isPastoralPerson(db, pcId))) return;
+  check(await db.from("people").update({ pastoral_care_id: pcId }).eq("id", personId));
+  refresh();
+}
+
+/**
+ * The Unassigned screen: assign several ticked people at once. A blank choice leaves that part as it is. A cell that is full stops the rest from
+ * going into it (they stay on the list); the message says how many were done.
+ */
+export async function assignMany(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAssigner();
+  const db = getDb();
+  const ids = [...new Set(fd.getAll("ids").map(String).filter(Boolean))];
+  const pcId = str(fd, "pastoral_care_id") || null;
+  const cellId = str(fd, "cell_id") || null;
+  if (!ids.length) return { error: "Tick at least one person." };
+  if (!pcId && !cellId) return { error: "Choose a Pastoral Care member, a virtual cell, or both." };
+  if (pcId && !(await isPastoralPerson(db, pcId))) return { error: "That person is not a Pastoral Care member or Coordinator." };
+  let pcDone = 0, cellDone = 0, cellFull = 0;
+  for (const id of ids) {
+    if (!(await mayAssign(id))) continue;
+    if (pcId) { check(await db.from("people").update({ pastoral_care_id: pcId }).eq("id", id)); pcDone++; }
+    if (cellId) { if (await setCell(db, id, cellId)) cellDone++; else cellFull++; }
+  }
+  refresh();
+  const parts = [pcId ? `${pcDone} given a Pastoral Care member` : "", cellId ? `${cellDone} put in the virtual cell` : ""].filter(Boolean);
+  if (cellFull) return { error: `${parts.join(", ")}. ${cellFull} could not be put in the virtual cell (it holds ${CELL_SIZE}).` };
+  return { ok: `${parts.join(", ")}.` };
+}
+
+/**
+ * Home cells are for members and have no size limit. Full access can set anyone's; a virtual cell leader can set the home cell of a Member in their own cell
+ * (checked here). Joining a home cell makes the person Integrated.
+ */
 export async function assignHomeCell(fd: FormData) {
-  await requireFullAccess();
+  const user = await requireUser();
+  const scope = await getScope();
   const db = getDb();
   const personId = str(fd, "person_id");
   const homeCellId = str(fd, "home_cell_id") || null;
+  const person = (await loadModel()).personById.get(personId);
+  if (!person || !scope.canSetHomeCell(person)) return;
+  let homeCellName = "";
   if (homeCellId) {
-    const g = check(await db.from("groups").select("*").eq("id", homeCellId).maybeSingle()) as { kind: string } | null;
+    const g = check(await db.from("groups").select("*").eq("id", homeCellId).maybeSingle()) as { kind: string; name: string } | null;
     if (g?.kind !== "home_cell") return;
+    homeCellName = g.name;
   }
   const before = await personBefore(db, personId, "home_cell_id");
   check(await db.from("people").update({ home_cell_id: homeCellId }).eq("id", personId));
+  if (homeCellId) await integrate(db, personId, user, "home_cell", homeCellName);
   await assignedTo(db, personId, before, homeCellId);
+}
+
+/** The Fellowship (one of the four fixed ones), chosen by hand. Full access, or the leader of the person's virtual cell. Joining one makes the person Integrated. */
+export async function setFellowship(fd: FormData) {
+  const user = await requireUser();
+  const scope = await getScope();
+  const db = getDb();
+  const personId = str(fd, "person_id");
+  const person = (await loadModel()).personById.get(personId);
+  if (!person || !scope.canManageOwnCellPerson(person)) return;
+  const fellowshipId = await validFellowship(db, str(fd, "fellowship_id"));
+  check(await db.from("people").update({ fellowship_id: fellowshipId }).eq("id", personId));
+  if (fellowshipId) {
+    const g = check(await db.from("groups").select("*").eq("id", fellowshipId).maybeSingle()) as { name: string };
+    await integrate(db, personId, user, "fellowship", g.name);
+  }
+  refresh();
+}
+
+/** "Added to the virtual cell group chat": ticked by the person's virtual cell leader (or full access), with the date. It does not make anyone Integrated. */
+export async function setGroupChatAdded(fd: FormData) {
+  const user = await requireUser();
+  const scope = await getScope();
+  const personId = str(fd, "person_id");
+  const person = (await loadModel()).personById.get(personId);
+  if (!person || !person.cell_id || !scope.canManageOwnCellPerson(person)) return;
+  const added = str(fd, "added") === "1";
+  check(await getDb().from("people").update(added
+    ? { group_chat_added_at: new Date().toISOString(), group_chat_added_by_name: user.name }
+    : { group_chat_added_at: null, group_chat_added_by_name: null }).eq("id", personId));
+  refresh();
+}
+
+/** Undo Integrated. Admin, Pastor and Minister only; written to integration_log. It does not touch their department, home cell or fellowship. */
+export async function undoIntegrated(fd: FormData) {
+  const user = await requireFullAccess();
+  const db = getDb();
+  const personId = str(fd, "person_id");
+  const p = check(await db.from("people").select("*").eq("id", personId).maybeSingle()) as { integrated_at: string | null; integrated_via: string | null; integrated_into: string | null } | null;
+  if (!p || !p.integrated_at) return;
+  const [via, into] = [p.integrated_via, p.integrated_into]; // read first (the demo store returns live rows)
+  check(await db.from("people").update({ integrated_at: null, integrated_via: null, integrated_into: null, integrated_by: null, integrated_by_name: null }).eq("id", personId));
+  check(await db.from("integration_log").insert({ person_id: personId, action: "undone", via, into_name: into, by_user: user.id, by_name: user.name, at: new Date().toISOString() }));
+  refresh();
 }
 
 export async function assignGroup(fd: FormData) {
@@ -465,7 +590,8 @@ export async function placeInDepartment(fd: FormData) {
   const auth = await authorizePlacement(personId);
   if (!auth || !deptId) return;
   const db = getDb();
-  if (!check(await db.from("departments").select("*").eq("id", deptId).maybeSingle())) return;
+  const dept = check(await db.from("departments").select("*").eq("id", deptId).maybeSingle()) as { name: string } | null;
+  if (!dept) return;
   const p = check(await db.from("people").select("*").eq("id", personId).maybeSingle()) as { role: Role; department_id: string | null } | null;
   if (!p || p.role === "pastor" || p.role === "minister") return;
   const [role, wasServing] = [p.role, !!p.department_id]; // read first (the demo store returns live rows)
@@ -473,6 +599,7 @@ export async function placeInDepartment(fd: FormData) {
   const from = await notServingLabel(db, personId, role);
   check(await db.from("people").update({ department_id: deptId }).eq("id", personId));
   if (!wasServing) check(await db.from("role_history").insert({ person_id: personId, from_role: from, to_role: "worker", changed_at: new Date().toISOString() }));
+  await integrate(db, personId, auth.user, "department", dept.name); // serving in a department makes the person Integrated
   refresh();
 }
 

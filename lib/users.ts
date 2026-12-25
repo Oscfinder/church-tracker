@@ -46,3 +46,21 @@ export async function listLogins(): Promise<LoginRow[]> {
     lastLogin: auth.get(r.id)?.lastLogin ?? null,
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** A person who can be responsible for a newcomer's Pastoral Care: they have an active Pastoral Care member or Coordinator login. */
+export type PastoralPerson = { personId: string; name: string; role: "pastoral_team" | "pastoral_coordinator" };
+
+/** The Pastoral Care members and Coordinators with an active login, by name. For the "Pastoral Care member" dropdowns. Empty if it cannot be read. */
+export async function loadPastoralTeam(): Promise<PastoralPerson[]> {
+  try {
+    const db = getAdminDb();
+    const rows = ((await db.from("app_users").select("*").eq("active", true).in("role", ["pastoral_team", "pastoral_coordinator"])).data ?? []) as AppUser[];
+    if (!rows.length) return [];
+    const people = ((await db.from("people").select("*").in("id", rows.map((r) => r.person_id))).data ?? []) as { id: string; full_name: string }[];
+    const name = new Map(people.map((p) => [p.id, p.full_name]));
+    return rows.map((r) => ({ personId: r.person_id, name: name.get(r.person_id) ?? "Unknown", role: r.role as PastoralPerson["role"] }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return [];
+  }
+}

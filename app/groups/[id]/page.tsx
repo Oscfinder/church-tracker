@@ -28,13 +28,13 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
   const members = membersOfGroup(m, g);
   const fus = m.followUps.filter((f) => f.group_id === g.id);
   const statusByPerson = new Map<string, FollowUpStatus>(fus.map((f) => [f.person_id, f.status]));
-  const integrated = fus.filter((f) => f.status === "integrated").length;
-  const open = fus.filter((f) => f.status !== "integrated").sort((a, b) => b.ageDays - a.ageDays);
+  const integrated = fus.filter((f) => f.status === "closed").length;
+  const open = fus.filter((f) => f.status !== "closed").sort((a, b) => b.ageDays - a.ageDays);
   const overdue = open.filter((f) => f.overdue).length;
 
   return (
     <>
-      <Link href={scope.full ? "/groups" : "/my-people"} className="mb-4 inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink"><ArrowLeft size={14} /> {scope.full ? "Cells & Groups" : "My people"}</Link>
+      <Link href={scope.full ? "/groups" : "/my-people"} className="mb-4 inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink"><ArrowLeft size={14} /> {scope.full ? "Church structure" : "My people"}</Link>
       <div className="mb-6">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{g.name}</h1>
@@ -47,7 +47,7 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Members" value={g.kind === "cell" ? `${members.length}/${CELL_SIZE}` : members.length} />
-        <Stat label="First timers integrated" value={fus.length ? `${integrated} of ${fus.length}` : "–"} />
+        <Stat label="Follow-ups closed" value={fus.length ? `${integrated} of ${fus.length}` : "–"} />
         <Stat label="Open follow-ups" value={open.length} />
         <Stat label="Overdue follow-ups" value={overdue} tone={overdue ? "warn" : undefined} hint={overdue ? "Pending 3+ days, or no contact for 14+ days" : undefined} />
       </div>

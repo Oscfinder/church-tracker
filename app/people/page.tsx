@@ -11,16 +11,16 @@ import { EmailNotices } from "@/components/email-notices";
 import { filterPeople } from "@/lib/people-list";
 import { AGE_GROUPS, HOW_HEARD, editablePerson } from "@/lib/person-info";
 import { ExportLinks } from "../reports/parts";
-import { Card, Empty, PageHeader, PersonLink, StageBadge, btnGhost, field, td, tdSn, th } from "@/components/ui";
+import { Card, ClosedNotIntegratedBadge, Empty, IntegratedBadge, PageHeader, PersonLink, StageBadge, btnGhost, field, td, tdSn, th } from "@/components/ui";
 import { PagedTable } from "@/components/paged-table";
 
-export default async function People({ searchParams }: { searchParams: Promise<{ q?: string; stage?: string; added?: string; nohome?: string; notice?: string; branch?: string; age?: string; heard?: string }> }) {
-  const { q = "", stage = "", added: addedId, nohome = "", notice, branch = "", age = "", heard = "" } = await searchParams;
+export default async function People({ searchParams }: { searchParams: Promise<{ q?: string; stage?: string; added?: string; nohome?: string; notice?: string; branch?: string; age?: string; heard?: string; integrated?: string }> }) {
+  const { q = "", stage = "", added: addedId, nohome = "", notice, branch = "", age = "", heard = "", integrated = "" } = await searchParams;
   await requireFullAccess(); // login + role check on the server (the proxy is only a first gate)
   const m = await loadModel();
   const added = addedId ? m.personById.get(addedId) : null;
   const serviceOptions = [...m.services].reverse().slice(0, 6).map((s) => ({ id: s.id, label: `${fmtLong(s.service_date)}${s.type !== "Sunday Service" ? ` \u00b7 ${s.type}` : ""}` }));
-  const rows = filterPeople(m.people, { q, stage, nohome: !!nohome, branch, age, heard });
+  const rows = filterPeople(m.people, { q, stage, nohome: !!nohome, branch, age, heard, integrated });
   // Branch is typed by hand, so list each one once (spelling and case ignored).
   const branches = [...new Map(m.people.filter((p) => p.branch?.trim()).map((p) => [p.branch!.trim().toLowerCase(), p.branch!.trim()] as const)).values()].sort((a, b) => a.localeCompare(b));
   // The export carries the same filters as the page.
@@ -32,6 +32,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
     if (branch) p.set("branch", branch);
     if (age) p.set("age", age);
     if (heard) p.set("heard", heard);
+    if (integrated) p.set("integrated", integrated);
     const t = p.toString();
     return t ? `&${t}` : "";
   })();
@@ -41,7 +42,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
       <PageHeader title="People" subtitle={`${m.people.length} on record`}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-2 text-sm text-ink-3">Export <ExportLinks table="people" qs={exportQs} /></span>
-          <AddMemberModal departments={m.departments} groups={m.homogeneous} homeCells={m.homeCells} />
+          <AddMemberModal departments={m.departments} groups={m.homogeneous} homeCells={m.homeCells} fellowships={m.fellowships} />
           <AddFirstTimerModal services={serviceOptions} defaultServiceId={m.latestService?.id ?? ""} returnTo="people" />
         </div>
       </PageHeader>
@@ -49,7 +50,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
       {added && (
         <div className="mb-5 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
           <CheckCircle2 size={16} aria-hidden />
-          <span><strong>{added.full_name}</strong> added{added.role === "member" ? " as a member" : ". Follow-ups were created for Pastoral Care, cell, group and fellowship"}.</span>
+          <span><strong>{added.full_name}</strong> added{added.role === "member" ? " as a member" : ". Pastoral Care and Virtual cell follow-ups were created. Choose their Pastoral Care member and virtual cell from Unassigned"}.</span>
           <Link href={`/people/${added.id}`} className="ml-auto font-medium underline">Open profile</Link>
         </div>
       )}
@@ -74,27 +75,35 @@ export default async function People({ searchParams }: { searchParams: Promise<{
           <option value="">How they heard: any</option>
           {HOW_HEARD.map((h) => <option key={h.v} value={h.v}>{h.l}</option>)}
         </select>
+        <select name="integrated" defaultValue={integrated} aria-label="Integrated" className={`${field} !w-52`}>
+          <option value="">Integrated: any</option>
+          <option value="yes">Integrated</option>
+          <option value="no">Not integrated</option>
+          <option value="closed">Closed, not integrated</option>
+        </select>
         <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="nohome" value="1" defaultChecked={!!nohome} /> No home cell</label>
         <button className={btnGhost}>Filter</button>
-        {(q || stage || nohome || branch || age || heard) && <Link href="/people" className={btnGhost}>Clear</Link>}
+        {(q || stage || nohome || branch || age || heard || integrated) && <Link href="/people" className={btnGhost}>Clear</Link>}
       </form>
       <Card className="!p-0">
         {rows.length === 0 ? <Empty>No one matches.</Empty> : (
           <div className="overflow-x-auto">
             <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th><th className={th}>Address</th><th className={th}>Department</th>
-                <th className={th}>Cell</th><th className={th}>Group</th><th className={th}>Visits</th><th className={th}>Last seen</th><th className={th}>Actions</th>
+                <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Stage</th><th className={th}>Integrated</th><th className={th}>Address</th><th className={th}>Department</th>
+                <th className={th}>Virtual cell or home cell</th><th className={th}>Homogeneous group</th><th className={th}>Fellowship</th><th className={th}>Visits</th><th className={th}>Last seen</th><th className={th}>Actions</th>
               </tr></thead>} rows={rows.map((p, i) => (
                   <tr key={p.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}><PersonLink id={p.id} name={p.full_name} sub={p.phone} /></td>
                     <td className={td}><StageBadge stage={p.stage} /></td>
+                    <td className={td}><IntegratedBadge integrated={p.integrated} />{p.closedNotIntegrated && <div className="mt-1"><ClosedNotIntegratedBadge /></div>}</td>
                     <td className={`${td} text-ink-2`}>{p.address ?? "–"}</td>
                     <td className={`${td} text-ink-2`}>{p.deptName ?? (p.role === "pastor" ? "General" : "–")}</td>
                     <td className={`${td} text-ink-2`}>{isMemberStage(p.stage)
                       ? (p.homeCell?.name ?? <span className="font-medium text-amber-800">No home cell</span>)
                       : (p.cell?.name ?? "–")}</td>
                     <td className={`${td} text-ink-2`}>{p.group?.name ?? "–"}</td>
+                    <td className={`${td} text-ink-2`}>{p.fellowship?.name ?? "–"}</td>
                     <td className={`${td} num`}>{p.visits}</td>
                     <td className={`${td} num text-ink-2`}>{p.lastSeen ? fmtShort(p.lastSeen) : "–"}</td>
                     <td className={td}><EditPersonModal compact person={editablePerson(p)} /></td>

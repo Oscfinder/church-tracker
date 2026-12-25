@@ -15,12 +15,21 @@ import { buildScope, type PersonScopeFields, type Scope } from "./scope";
 
 export type AuthUser = { id: string; email: string; name: string; role: AppRole; personId: string; mustChangePassword: boolean };
 
-export const ROLE_LABEL: Record<AppRole, string> = { admin: "Admin", pastor: "Pastor", minister: "Minister", pastoral_team: "Pastoral team", leader: "Leader" };
-export const ROLES: AppRole[] = ["admin", "pastor", "minister", "pastoral_team", "leader"];
-/** Admin, pastor, minister and pastoral team see and change everything, including the Users screen. */
-export const isFullAccess = (role: AppRole) => role === "admin" || role === "pastor" || role === "minister" || role === "pastoral_team";
-/** Where a user lands after logging in. */
-export const homeFor = (role: AppRole) => (isFullAccess(role) ? "/" : "/my-people");
+export const ROLE_LABEL: Record<AppRole, string> = {
+  admin: "Admin", pastor: "Pastor", minister: "Minister", pastoral_coordinator: "Pastoral Care Coordinator", pastoral_team: "Pastoral Care member", leader: "Leader",
+};
+export const ROLES: AppRole[] = ["admin", "pastor", "minister", "pastoral_coordinator", "pastoral_team", "leader"];
+/** Admin, pastor and minister see and change everything, including the Users screen. */
+export const isFullAccess = (role: AppRole) => role === "admin" || role === "pastor" || role === "minister";
+/** The two Pastoral Care logins: the Coordinator and the Pastoral Care member (stored as pastoral_team). */
+export const isPastoralRole = (role: AppRole) => role === "pastoral_coordinator" || role === "pastoral_team";
+/** Who may assign a Pastoral Care member and a virtual cell, and register first timers: full access and the Coordinator. */
+export const canAssignPeople = (role: AppRole) => isFullAccess(role) || role === "pastoral_coordinator";
+/** Only an admin can create or change an admin; only an admin or pastor can create or change a Coordinator or a Pastoral Care member. Everyone else with the Users screen (the minister) cannot. */
+export const canManageLogin = (me: AppRole, target: AppRole) =>
+  target === "admin" ? me === "admin" : isPastoralRole(target) ? me === "admin" || me === "pastor" : isFullAccess(me);
+/** Where a user lands after logging in: the Dashboard for full access, My to-do for everyone else. */
+export const homeFor = (role: AppRole) => (isFullAccess(role) ? "/" : "/my-todo");
 
 /** The id and email of whoever the browser says it is: demo cookie, or the Supabase session. */
 async function sessionIdentity(): Promise<{ id: string; email: string } | null> {
@@ -68,10 +77,17 @@ export async function requireUser(opts: { allowTemporaryPassword?: boolean } = {
   return user;
 }
 
-/** Pages and server actions for pastor, minister and pastoral team. Leaders are sent to their own page. */
+/** Pages and server actions for admin, pastor and minister. Everyone else is sent to their own My to-do page. */
 export async function requireFullAccess(): Promise<AuthUser> {
   const user = await requireUser();
-  if (!isFullAccess(user.role)) redirect("/my-people");
+  if (!isFullAccess(user.role)) redirect(homeFor(user.role));
+  return user;
+}
+
+/** Full access, or the Pastoral Care Coordinator: First timers, Unassigned, and assigning a Pastoral Care member or a virtual cell. */
+export async function requireAssigner(): Promise<AuthUser> {
+  const user = await requireUser();
+  if (!canAssignPeople(user.role)) redirect(homeFor(user.role));
   return user;
 }
 
@@ -79,11 +95,15 @@ export async function requireFullAccess(): Promise<AuthUser> {
 // Scope: what a leader may see and do. Worked out once from the groups they lead and used by every page and server action.
 // ---------------------------------------------------------------------------
 
-/** The current user's scope. Full access = no limits; a leader = the groups where groups.leader_id is their person id. */
+/**
+ * The current user's scope. Full access = no limits; a Pastoral Care login = the people assigned to them (the Coordinator also sees every
+ * newcomer and every Pastoral Care follow-up); a leader = the groups where groups.leader_id is their person id.
+ */
 export const getScope = cache(async (): Promise<Scope> => {
   const user = await getCurrentUser();
   if (!user) return buildScope([], false); // not signed in: nothing
   if (isFullAccess(user.role)) return buildScope([], true);
+  if (isPastoralRole(user.role)) return buildScope([], false, { kind: user.role === "pastoral_coordinator" ? "coordinator" : "member", personId: user.personId });
   const groups = ((await getDb().from("groups").select("*").eq("leader_id", user.personId)).data ?? []) as Group[];
   return buildScope(groups, false);
 });
@@ -92,15 +112,15 @@ export const getScope = cache(async (): Promise<Scope> => {
 export async function requireAttendanceAccess(): Promise<{ user: AuthUser; scope: Scope }> {
   const user = await requireUser();
   const scope = await getScope();
-  if (!scope.canTakeAttendance) redirect("/my-people");
+  if (!scope.canTakeAttendance) redirect(homeFor(user.role));
   return { user, scope };
 }
 
-/** Follow-ups page: full access, or a leader of a virtual cell, homogeneous group or fellowship. */
+/** Follow-ups page: full access, a Pastoral Care login, or a leader of a virtual cell, homogeneous group or fellowship. */
 export async function requireFollowUpAccess(): Promise<{ user: AuthUser; scope: Scope }> {
   const user = await requireUser();
   const scope = await getScope();
-  if (!scope.canFollowUp) redirect("/my-people");
+  if (!scope.canFollowUp) redirect(homeFor(user.role));
   return { user, scope };
 }
 
@@ -130,12 +150,18 @@ export async function authorizePlacement(personId: string): Promise<{ user: Auth
   return person && scope.canPlace(person) ? { user, full: false } : null;
 }
 
-/** For the follow-up server actions: the user if this follow-up belongs to a group they lead (or they have full access), otherwise null. */
-export async function authorizeFollowUp(followUpId: string): Promise<AuthUser | null> {
+/**
+ * For the follow-up server actions: the user and the follow-up if they may act on it, otherwise null. Full access may act on any; a leader on
+ * the follow-ups of groups they lead; a Pastoral Care member or Coordinator on the Pastoral Care follow-up of a person assigned to them.
+ */
+export async function authorizeFollowUp(followUpId: string): Promise<{ user: AuthUser; full: boolean; followUp: { id: string; touchpoint: string; group_id: string | null; status: string; person_id: string } } | null> {
   const user = await requireUser();
   const scope = await getScope();
-  if (scope.full) return user;
-  if (!scope.canFollowUp) return null;
-  const fu = (await getDb().from("follow_ups").select("*").eq("id", followUpId).maybeSingle()).data as { group_id: string | null } | null;
-  return fu && scope.canActOnFollowUp(fu) ? user : null;
+  if (!scope.full && !scope.canFollowUp) return null;
+  const db = getDb();
+  const fu = (await db.from("follow_ups").select("*").eq("id", followUpId).maybeSingle()).data as { id: string; touchpoint: string; group_id: string | null; status: string; person_id: string } | null;
+  if (!fu) return null;
+  if (scope.full) return { user, full: true, followUp: fu };
+  const person = (await db.from("people").select("*").eq("id", fu.person_id).maybeSingle()).data as { pastoral_care_id: string | null } | null;
+  return scope.canActOnFollowUp({ group_id: fu.group_id, touchpoint: fu.touchpoint, pastoral_care_id: person?.pastoral_care_id ?? null }) ? { user, full: false, followUp: fu } : null;
 }

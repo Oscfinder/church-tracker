@@ -6,7 +6,7 @@ import { loadModel } from "@/lib/db";
 import { getCurrentUser, isFullAccess } from "@/lib/auth";
 import { buildReport, resolvePeriod } from "@/lib/reports";
 import { buildOversight, KIND_LABEL } from "@/lib/oversight";
-import { loadAuthors } from "@/lib/users";
+import { loadAuthors, loadPastoralTeam } from "@/lib/users";
 import { filterPeople } from "@/lib/people-list";
 import { BIRTHDAY_ROLES, BIRTHDAY_TABS, birthdayRows, tabRange, toRole, toTab } from "@/lib/birthdays";
 import { AGE_GROUP_LABEL, HOW_HEARD_LABEL, type AgeGroup, type HowHeard } from "@/lib/person-info";
@@ -132,9 +132,11 @@ export async function GET(req: NextRequest) {
     const branch = (q.get("branch") ?? "").trim();
     const age = q.get("age") ?? "";
     const heard = q.get("heard") ?? "";
-    const list = filterPeople(m.people, { q: search, stage, nohome: noHome, branch, age, heard });
+    const integrated = q.get("integrated") ?? "";
+    const list = filterPeople(m.people, { q: search, stage, nohome: noHome, branch, age, heard, integrated });
     const describe = [stage && `stage: ${stage.replace("_", " ")}`, search && `search: "${search}"`, noHome && "members without a home cell",
-      branch && `branch: ${branch}`, age && `age group: ${AGE_GROUP_LABEL[age as AgeGroup] ?? age}`, heard && `how heard: ${HOW_HEARD_LABEL[heard as HowHeard] ?? heard}`].filter(Boolean).join(", ");
+      branch && `branch: ${branch}`, age && `age group: ${AGE_GROUP_LABEL[age as AgeGroup] ?? age}`, heard && `how heard: ${HOW_HEARD_LABEL[heard as HowHeard] ?? heard}`,
+      integrated && (integrated === "yes" ? "Integrated" : integrated === "no" ? "not integrated" : "closed, not integrated")].filter(Boolean).join(", ");
     tables = [peopleTable(list, describe)];
     period = { start: m.today, end: m.today, days: 1 };
     heading = `Everyone on record on ${m.today}. Exported ${m.today}.`;
@@ -154,7 +156,7 @@ export async function GET(req: NextRequest) {
     // The Oversight leader table, with the same period and filters as the page.
     const r = resolvePeriod(m.today, q.get("range") ?? undefined, q.get("from") ?? undefined, q.get("to") ?? undefined);
     const typeParam = q.get("type") ?? "";
-    tables = [oversightTable(buildOversight(m, r.period, { type: typeParam in KIND_LABEL ? typeParam : "", q: q.get("q") ?? "" }, await loadAuthors()))];
+    tables = [oversightTable(buildOversight(m, r.period, { type: typeParam in KIND_LABEL ? typeParam : "", q: q.get("q") ?? "" }, await loadAuthors(), await loadPastoralTeam()))];
     period = r.period;
     heading = `Period: ${periodText(period.start, period.end)} (${period.days} days). Exported ${m.today}.`;
   } else {

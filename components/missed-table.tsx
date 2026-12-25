@@ -25,7 +25,7 @@ export function MissedTable({ items, m, empty, clearHref, authors }: { items: Mi
       ) : (
         <div className="overflow-x-auto">
           <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-              <th className={th}>S/N</th><th className={th}>Person</th><th className={th}>Cell and leader</th><th className={th}>Service missed</th>
+              <th className={th}>S/N</th><th className={th}>Person</th><th className={th}>Virtual cell and leader</th><th className={th}>Service missed</th>
               <th className={th}>In a row</th><th className={th}>Last contact</th><th className={th}>Status</th><th className={th}>Actions</th>
             </tr></thead>} rows={items.map((i, n) => {
                 const p = m.personById.get(i.personId);

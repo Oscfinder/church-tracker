@@ -19,12 +19,12 @@ const href = (p: Params) => {
 };
 
 /**
- * Three tabs (where a follow-up is in its journey) and one filter row. Filters that do not apply are hidden:
- * a leader has no "leader" filter (it is always them), and sees a responsible-group filter only if more than one kind applies.
+ * Four tabs (where a follow-up is in its journey) and one filter row. Filters that do not apply are hidden:
+ * a leader has no "person responsible" filter (it is always them), and sees a kind-of-follow-up filter only if more than one kind applies.
  */
 export function FollowUpFilters({ params, counts, types, leaders, groups, groupLabel }: {
   params: Params;
-  counts: { needs: number; needsOverdue: number; progress: number; integrated: number; missed: number | null; missedOverdue: number }; // missed: null = this user has no virtual cell, so no Missed service tab
+  counts: { needs: number; needsOverdue: number; progress: number; closed: number; missed: number | null; missedOverdue: number }; // missed: null = this user has no virtual cell, so no Missed service tab
   types: Opt[];     // responsible group (touchpoint): shown when there is a choice
   leaders: Opt[];   // leader names: full access only
   groups: Opt[];    // the leader's own groups: shown to a leader who leads more than one
@@ -45,10 +45,10 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
   const tabs = [
     { key: "needs", label: "Needs first contact", n: counts.needs, badge: counts.needsOverdue },
     { key: "progress", label: "In progress", n: counts.progress, badge: 0 },
-    { key: "integrated", label: "Integrated", n: counts.integrated, badge: 0 },
+    { key: "closed", label: "Closed", n: counts.closed, badge: 0 },
     ...(counts.missed === null ? [] : [{ key: "missed", label: "Missed service", n: counts.missed, badge: counts.missedOverdue }]),
   ];
-  const showType = types.length > 1 && params.tab !== "missed"; // the responsible group is a follow-up idea; missed-service items always belong to a virtual cell
+  const showType = types.length > 1 && params.tab !== "missed"; // the kind of follow-up is a follow-up idea; missed-service items always belong to a virtual cell
   const showLeader = leaders.length > 0;
   const showGroup = groups.length > 1;
   const narrowed = !!(params.type || params.leader || params.q || params.group);
@@ -73,20 +73,20 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
       <div className="flex flex-wrap items-center gap-3">
         {router.pending && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-ink-3"><Spinner /> Loading…</span>}
         {showType && (
-          <select aria-label="Responsible group" value={params.type} onChange={(e) => go({ type: e.target.value })} className={`${field} ${ctl}`}>
-            <option value="">All responsible groups</option>
+          <select aria-label="Kind of follow-up" value={params.type} onChange={(e) => go({ type: e.target.value })} className={`${field} ${ctl}`}>
+            <option value="">All kinds of follow-up</option>
             {types.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         )}
         {showLeader && (
-          <select aria-label="Leader" value={params.leader} onChange={(e) => go({ leader: e.target.value })} className={`${field} ${ctl}`}>
-            <option value="">All leaders</option>
+          <select aria-label="Person responsible" value={params.leader} onChange={(e) => go({ leader: e.target.value })} className={`${field} ${ctl}`}>
+            <option value="">Everyone responsible</option>
             {leaders.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         )}
         {showGroup && (
-          <select aria-label="Group" value={params.group} onChange={(e) => go({ group: e.target.value })} className={`${field} ${ctl}`}>
-            <option value="">All my groups</option>
+          <select aria-label="Virtual cell or group I lead" value={params.group} onChange={(e) => go({ group: e.target.value })} className={`${field} ${ctl}`}>
+            <option value="">All that I lead</option>
             {groups.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         )}
@@ -100,7 +100,7 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
       {params.group && groupLabel && !showGroup && (
         <p className="flex items-center gap-2 text-sm text-ink-3">
           Showing only <span className="font-medium text-ink-2">{groupLabel}</span>
-          <Link href={href({ ...params, group: "" })} aria-label="Remove group filter" className="inline-flex items-center rounded-full border border-line p-0.5 hover:bg-background"><X size={12} /></Link>
+          <Link href={href({ ...params, group: "" })} aria-label="Remove the filter" className="inline-flex items-center rounded-full border border-line p-0.5 hover:bg-background"><X size={12} /></Link>
         </p>
       )}
     </div>

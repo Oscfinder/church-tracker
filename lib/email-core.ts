@@ -70,29 +70,19 @@ const wrap = (inner: string, appUrl: string) =>
   `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1c1b19">${header(appUrl)}${inner}</div>`;
 const details = (p: PersonInfo, group?: string) =>
   `<table style="border-collapse:collapse;margin:12px 0"><tbody>` +
-  [["Name", p.name], ["Phone", p.phone || "Not given"], ["Email", p.email || "Not given"], ...(group ? [["Group", group]] : [])]
+  [["Name", p.name], ["Phone", p.phone || "Not given"], ["Email", p.email || "Not given"], ...(group ? [["Assigned to", group]] : [])]
     .map(([k, v]) => `<tr><td style="padding:2px 16px 2px 0;color:#6f6e69">${esc(k)}</td><td style="padding:2px 0">${esc(v)}</td></tr>`).join("") +
   `</tbody></table>`;
 const detailsText = (p: PersonInfo, group?: string) =>
-  [`Name: ${p.name}`, `Phone: ${p.phone || "Not given"}`, `Email: ${p.email || "Not given"}`, ...(group ? [`Group: ${group}`] : [])].join("\n");
+  [`Name: ${p.name}`, `Phone: ${p.phone || "Not given"}`, `Email: ${p.email || "Not given"}`, ...(group ? [`Assigned to: ${group}`] : [])].join("\n");
 
-/** To a leader: someone was added to their cell or group. Asks them to follow the person up, with a link to their Follow-ups page. */
+/** To a leader: someone was added to their virtual cell, home cell or homogeneous group. Asks them to follow the person up, with a link to their Follow-ups page. */
 export function assignmentMessage(a: { leaderName: string; person: PersonInfo; groupName: string; groupLabel: string; appUrl: string; groupId: string }): Message {
   const group = `${a.groupName} (${a.groupLabel})`;
   const url = `${base(a.appUrl)}/follow-ups?group=${encodeURIComponent(a.groupId)}`;
   const subject = `New person in ${a.groupName}: ${a.person.name}`;
   const text = `TCN SATELLITE\n\nHi ${firstName(a.leaderName)},\n\n${a.person.name} has been added to ${group}. Please follow them up and get in touch with them soon.\n\n${detailsText(a.person, group)}\n\nOpen your follow-ups: ${url}\n\nThank you for caring for our people.`;
   const html = wrap(`<p>Hi ${esc(firstName(a.leaderName))},</p><p>${esc(a.person.name)} has been added to <strong>${esc(group)}</strong>. Please follow them up and get in touch with them soon.</p>${details(a.person, group)}<p><a href="${esc(url)}">Open your follow-ups</a></p><p>Thank you for caring for our people.</p>`, a.appUrl);
-  return { subject, text, html };
-}
-
-/** To a fellowship leader when a first timer is registered. `groups` are the fellowship(s) this leader leads that the person belongs to. */
-export function fellowshipMessage(a: { leaderName: string; person: PersonInfo; groupNames: string[]; appUrl: string; groupId: string | null }): Message {
-  const groups = a.groupNames.join(" and ");
-  const url = `${base(a.appUrl)}/follow-ups${a.groupId ? `?group=${encodeURIComponent(a.groupId)}` : ""}`;
-  const subject = `New first timer for ${groups}: ${a.person.name}`;
-  const text = `TCN SATELLITE\n\nHi ${firstName(a.leaderName)},\n\nA new first timer, ${a.person.name}, has been registered and joins ${groups}. Please follow them up and welcome them.\n\n${detailsText(a.person, groups)}\n\nOpen your follow-ups: ${url}\n\nThank you for caring for our people.`;
-  const html = wrap(`<p>Hi ${esc(firstName(a.leaderName))},</p><p>A new first timer, ${esc(a.person.name)}, has been registered and joins <strong>${esc(groups)}</strong>. Please follow them up and welcome them.</p>${details(a.person, groups)}<p><a href="${esc(url)}">Open your follow-ups</a></p><p>Thank you for caring for our people.</p>`, a.appUrl);
   return { subject, text, html };
 }
 

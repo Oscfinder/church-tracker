@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Group } from "./types";
-import { assignmentMessage, fellowshipMessage, pastoralCareMessage, welcomeMessage } from "./email-core";
+import { assignmentMessage, pastoralCareMessage, welcomeMessage } from "./email-core";
 import { emailConfig, recordEmail, sendEmail } from "./email";
 
 // Who gets told what, and when. These run AFTER a save has succeeded and never throw into it (the actions wrap them too):
@@ -38,30 +38,15 @@ export async function notifyAssignment(batch: string, db: SupabaseClient, person
 }
 
 /**
- * A first timer was registered: email the leaders of the two fellowships they belong to (one email each, even if one person leads both),
- * the Pastoral Care address if PASTORAL_CARE_EMAIL is set, and a short welcome to the newcomer if they gave an email.
+ * A first timer was registered: email the Pastoral Care address if PASTORAL_CARE_EMAIL is set, and a short welcome to the newcomer if they gave an email.
+ * Nobody else is told yet: leaders hear about the person when they are assigned to a virtual cell or group (see notifyAssignment).
  * An address is never emailed twice in the same save.
  */
-export async function notifyRegistration(batch: string, db: SupabaseClient, person: PersonLite, fellowships: Group[]): Promise<void> {
+export async function notifyRegistration(batch: string, db: SupabaseClient, person: PersonLite): Promise<void> {
+  void db;
   const cfg = emailConfig();
   const sentTo = new Set<string>();
   const first = (to: string | null) => { if (!to) return true; const k = to.toLowerCase(); if (sentTo.has(k)) return false; sentTo.add(k); return true; };
-
-  // Fellowship leaders
-  const byLeader = new Map<string, Group[]>();
-  for (const g of fellowships) {
-    if (!g.leader_id) await recordEmail({ batch, type: "leader_assignment", status: "skipped", reason: "no_leader", subject: `New first timer for ${g.name}: ${person.full_name}`, personId: person.id, groupId: g.id });
-    else byLeader.set(g.leader_id, [...(byLeader.get(g.leader_id) ?? []), g]);
-  }
-  for (const [leaderId, groups] of byLeader) {
-    const leader = (await db.from("people").select("*").eq("id", leaderId).maybeSingle()).data as LeaderRow | null;
-    const message = fellowshipMessage({ leaderName: leader?.full_name ?? "there", person: info(person), groupNames: groups.map((g) => g.name), appUrl: cfg.appUrl, groupId: groups.length === 1 ? groups[0].id : null });
-    if (!first(leader?.email ?? null)) {
-      await recordEmail({ batch, type: "leader_assignment", status: "skipped", reason: "duplicate", to: leader?.email, recipientName: leader?.full_name, subject: message.subject, personId: person.id, groupId: groups[0].id });
-      continue;
-    }
-    await sendEmail({ batch, type: "leader_assignment", to: leader?.email ?? null, recipientName: leader?.full_name ?? null, message, personId: person.id, groupId: groups[0].id });
-  }
 
   // Pastoral Care
   const pastoral = pastoralCareMessage({ person: info(person), appUrl: cfg.appUrl });

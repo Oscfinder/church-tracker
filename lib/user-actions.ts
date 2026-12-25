@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { AppRole, AppUser } from "./types";
 import type { FormState } from "./auth-types";
 import { EMAIL_PATTERN, MIN_PASSWORD } from "./auth-types";
-import { ROLES, requireFullAccess } from "./auth";
+import { ROLES, canManageLogin, requireFullAccess } from "./auth";
 import { isDemoMode } from "./env";
 import { demoCredById, demoCreds } from "./demo-auth";
 import { getDb } from "./db";
@@ -13,7 +13,8 @@ import { getAdminDb } from "./supabase-server";
 import { todayISO } from "./dates";
 import { makeFullName, tidyName, toMarital } from "./person-info";
 
-// The Users screen. Every action here is for pastor, minister and pastoral team only, checked on the server.
+// The Users screen. Every action here is for admin, pastor and minister only, checked on the server. On top of that, only an admin can touch an admin
+// login, and only an admin or pastor can create or change a Pastoral Care Coordinator or Pastoral Care member login (canManageLogin).
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -25,7 +26,7 @@ export async function createLogin(_prev: FormState, fd: FormData): Promise<FormS
   const password = String(fd.get("password") ?? "");
   const choice = str(fd, "person_id");
   if (!ROLES.includes(role)) return { error: "Choose a role." };
-  if (role === "admin" && me.role !== "admin") return { error: "Only an admin can create an admin login." };
+  if (!canManageLogin(me.role, role)) return { error: role === "admin" ? "Only an admin can create an admin login." : "Only an admin or pastor can create a Pastoral Care Coordinator or Pastoral Care member login." };
   if (!EMAIL_PATTERN.test(email)) return { error: "Enter a valid email address." };
   if (password.length < MIN_PASSWORD) return { error: `The temporary password must be at least ${MIN_PASSWORD} characters.` };
   if (!choice) return { error: "Choose a person, or create a new one." };
@@ -103,7 +104,7 @@ export async function resetPassword(_prev: FormState, fd: FormData): Promise<For
   const admin = getAdminDb();
   const row = (await admin.from("app_users").select("*").eq("id", userId).maybeSingle()).data as AppUser | null;
   if (!row) return { error: "That login was not found." };
-  if (row.role === "admin" && me.role !== "admin") return { error: "Only an admin can reset an admin's password." };
+  if (!canManageLogin(me.role, row.role)) return { error: row.role === "admin" ? "Only an admin can reset an admin's password." : "Only an admin or pastor can reset this login's password." };
   try {
     if (isDemoMode) {
       const cred = demoCredById(userId);
@@ -131,7 +132,7 @@ export async function changeUserRole(fd: FormData) {
   const admin = getAdminDb();
   const row = (await admin.from("app_users").select("*").eq("id", userId).maybeSingle()).data as AppUser | null;
   if (!row || row.role === role) return;
-  if ((row.role === "admin" || role === "admin") && me.role !== "admin") return; // only an admin can add, change or remove an admin
+  if (!canManageLogin(me.role, row.role) || !canManageLogin(me.role, role)) return; // admin logins: admin only; Coordinator and Pastoral Care member logins: admin or pastor only
   await admin.from("app_users").update({ role }).eq("id", userId); // read from the database on every request, so it applies at once
   revalidatePath("/users");
 }
@@ -145,7 +146,7 @@ export async function setUserActive(fd: FormData) {
   const admin = getAdminDb();
   const row = (await admin.from("app_users").select("*").eq("id", userId).maybeSingle()).data as AppUser | null;
   if (!row) return;
-  if (row.role === "admin" && me.role !== "admin") return; // only an admin can deactivate an admin
+  if (!canManageLogin(me.role, row.role)) return; // same rule as above
   await admin.from("app_users").update({ active }).eq("id", userId);
   if (!isDemoMode) await admin.auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" }); // also stops tokens already issued
   revalidatePath("/users");

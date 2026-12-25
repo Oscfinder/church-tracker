@@ -3,7 +3,7 @@ import { requireFullAccess } from "@/lib/auth";
 import { loadModel } from "@/lib/db";
 import { fmtDateTime, fmtLong, fmtShort } from "@/lib/dates";
 import { RANGES, resolvePeriod } from "@/lib/reports";
-import { loadAuthors } from "@/lib/users";
+import { loadAuthors, loadPastoralTeam } from "@/lib/users";
 import { KIND_LABEL, KIND_ORDER, NO_ACTIVITY_DAYS, buildOversight, groupsByLeader, type LeaderRow } from "@/lib/oversight";
 import { PeriodFilter } from "@/components/period-filter";
 import { OversightFilters } from "@/components/oversight-filters";
@@ -38,14 +38,14 @@ function GroupsCell({ row }: { row: LeaderRow }) {
 
 export default async function Oversight({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  await requireFullAccess(); // pastor, minister and pastoral team only (leaders are sent to /my-people)
+  await requireFullAccess(); // admin, pastor and minister only (everyone else is sent to their My to-do page)
   const m = await loadModel();
 
   const R = resolvePeriod(m.today, sp.range, sp.from, sp.to);
   const type = sp.type && sp.type in KIND_LABEL ? sp.type : "";
   const q = (sp.q ?? "").trim();
-  const data = buildOversight(m, R.period, { type, q }, await loadAuthors());
-  const { summary: s, rows, reconcile, attendance } = data;
+  const data = buildOversight(m, R.period, { type, q }, await loadAuthors(), await loadPastoralTeam());
+  const { summary: s, rows, reconcile, attendance, pastoral, groupChat } = data;
   const filtered = !!(type || q);
 
   const pq = periodQs(sp);
@@ -62,7 +62,7 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Oversight" subtitle="How each leader is following up their people. A contact is credited to the person who logged it. Older contacts with no recorded author are credited to the leader of the group.">
+      <PageHeader title="Oversight" subtitle="How each leader and each Pastoral Care member is following up their people. A contact is credited to the person who logged it. Older contacts with no recorded author are credited to the leader of the virtual cell or group (or the Pastoral Care member responsible).">
         <div className="flex items-center gap-2 text-sm text-ink-3">Export the leader table <ExportLinks table="oversight" qs={qs} /></div>
       </PageHeader>
 
@@ -85,11 +85,11 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
 
       {/* Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Stat label="Leaders with open follow-ups" value={s.leadersWithOpen} hint={<Hint detail={`of ${s.leaders} leader${s.leaders === 1 ? "" : "s"}`} delta={null} def="Leaders with at least one follow-up not yet integrated." />} />
-        <Stat label="Open follow-ups" value={s.open} hint={<Hint delta={null} def="Not yet integrated, at the end of the period, in the groups shown." />} />
+        <Stat label="Leaders with open follow-ups" value={s.leadersWithOpen} hint={<Hint detail={`of ${s.leaders} leader${s.leaders === 1 ? "" : "s"}`} delta={null} def="Leaders with at least one follow-up still open." />} />
+        <Stat label="Open follow-ups" value={s.open} hint={<Hint delta={null} def="Not yet closed, at the end of the period, in the groups shown." />} />
         <Stat label="Overdue" value={s.overdue} tone={s.overdue ? "warn" : undefined}
-          hint={<Hint delta={null} def="Pending more than 3 days, or contacted with no new contact for 14+ days." />} />
-        <Stat label="Overall integration rate" value={pctText(s.rate)} hint={<Hint delta={null} def="Of all their follow-ups, the share integrated by the end of the period." />} />
+          hint={<Hint delta={null} def="Needs a first contact for more than 3 days, or in progress with no new contact for 14+ days." />} />
+        <Stat label="Share closed" value={pctText(s.rate)} hint={<Hint delta={null} def="Of all their follow-ups, the share closed by the end of the period." />} />
         <Stat label="Leaders with no activity" value={s.noActivity} tone={s.noActivity ? "warn" : undefined}
           hint={<Hint delta={null} def={`Open follow-ups but no contact logged for ${NO_ACTIVITY_DAYS}+ days.`} />} />
       </div>
@@ -98,23 +98,75 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
         {" "}<span className="font-medium text-ink-2">{reconcile.leaders}</span> are in leaders&apos; groups
         {reconcile.pastoral > 0 && <>, <span className="font-medium text-ink-2">{reconcile.pastoral}</span> are Pastoral Care (no group leader)</>}
         {reconcile.noLeader > 0 && <>, <span className="font-medium text-ink-2">{reconcile.noLeader}</span> are in groups with no leader set</>}.
-        {data.groupsWithoutLeader > 0 && <> Set a leader for those groups from Cells &amp; Groups.</>}
+        {data.groupsWithoutLeader > 0 && <> Set a leader for those groups from Church structure.</>}
       </p>
+
+      {/* Pastoral Care workload, group chat, closed-not-integrated: today's numbers */}
+      <h2 className="mb-3 mt-8 text-sm font-semibold text-ink">Pastoral Care workload</h2>
+      <Card className="!p-0">
+        {pastoral.length === 0 ? <Empty>No Pastoral Care member or Coordinator has a login yet. Create one from Users.</Empty> : (
+          <div className="overflow-x-auto">
+            <PagedTable quiet tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
+                <th className={th}>S/N</th><th className={th}>Pastoral Care member</th><th className={th}>People assigned</th><th className={th}>Open follow-ups</th><th className={th}>Not yet contacted</th><th className={th}>Overdue</th>
+              </tr></thead>} rows={pastoral.map((r, i) => (
+                  <tr key={r.id ?? "none"} className={r.id === null ? "bg-amber-50/60" : r.overdue ? "bg-red-50/40" : "hover:bg-background/60"}>
+                    <td className={tdSn}>{i + 1}</td>
+                    <td className={`${td} font-medium`}>{r.name}{r.isCoordinator && <span className="ml-1.5 text-xs font-normal text-ink-3">Coordinator</span>}</td>
+                    <td className={`${td} num`}>{r.assigned}</td>
+                    {r.id === null ? <td className={`${td} text-xs text-ink-3`} colSpan={3}><Link href="/unassigned" className="font-medium text-brand underline">Open Unassigned</Link></td> : (
+                      <>
+                        <td className={`${td} num`}>{r.open}</td>
+                        <td className={`${td} num`}>{r.needsContact}</td>
+                        <td className={`${td} num ${r.overdue ? "font-semibold text-red-700" : "text-ink-3"}`}>{r.overdue}</td>
+                      </>
+                    )}
+                  </tr>
+                ))} />
+          </div>
+        )}
+        <div className="px-5 pb-4"><Note>Today, not affected by the period. People assigned = everyone given to them as their Pastoral Care member, so the work can be shared fairly. Coordinators are counted too.</Note></div>
+      </Card>
+
+      <h2 className="mb-3 mt-8 text-sm font-semibold text-ink">Virtual cell group chats</h2>
+      <Card className="!p-0">
+        {groupChat.length === 0 ? <Empty>Everyone in a virtual cell has been added to their group chat.</Empty> : (
+          <div className="overflow-x-auto">
+            <PagedTable quiet tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
+                <th className={th}>S/N</th><th className={th}>Virtual cell</th><th className={th}>Leader</th><th className={th}>Not yet added to the group chat</th>
+              </tr></thead>} rows={groupChat.map((r, i) => (
+                  <tr key={r.id} className="hover:bg-background/60">
+                    <td className={tdSn}>{i + 1}</td>
+                    <td className={td}><Link href={`/groups/${r.id}`} className="font-medium text-ink hover:text-brand hover:underline">{r.name}</Link></td>
+                    <td className={`${td} text-ink-2`}>{r.leader ?? "No leader set"}</td>
+                    <td className={`${td} num font-medium text-amber-800`}>{r.missing} of {r.total}</td>
+                  </tr>
+                ))} />
+          </div>
+        )}
+        <div className="px-5 pb-4"><Note>Today. The leader of each virtual cell ticks &ldquo;Added to the group chat&rdquo; on each person&apos;s profile. It does not make anyone Integrated.</Note></div>
+      </Card>
+
+      {data.closedNotIntegrated > 0 && (
+        <p className="mt-6 text-sm text-ink-2">
+          <span className="font-medium text-amber-800">{data.closedNotIntegrated}</span> {data.closedNotIntegrated === 1 ? "person has" : "people have"} all their follow-ups closed and {data.closedNotIntegrated === 1 ? "has" : "have"} not joined a department, home cell or fellowship.{" "}
+          <Link href="/people?integrated=closed" className="font-medium text-brand underline">Closed, not integrated</Link>
+        </p>
+      )}
 
       {/* Leader table */}
       <h2 className="mb-3 mt-8 text-sm font-semibold text-ink">Leaders</h2>
       <Card className="!p-0" title={`${rows.length} leader${rows.length === 1 ? "" : "s"}, overdue first`} action={<ExportLinks table="oversight" qs={qs} />}>
         {rows.length === 0 ? (
           <Empty>
-            {filtered ? "No leader matches these filters." : "No group has a leader set yet. Set leaders from Cells & Groups."}
+            {filtered ? "No leader matches these filters." : "No virtual cell or group has a leader set yet. Set leaders from Church structure."}
             {filtered && <> <Link href={`/oversight${pq ? `?${pq}` : ""}`} className="font-medium text-brand underline">Clear filters</Link></>}
           </Empty>
         ) : (
           <div className="overflow-x-auto">
             <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                <th className={th}>S/N</th><th className={th}>Leader</th><th className={th}>Group(s)</th><th className={th}>People</th>
-                <th className={th}>Contacted</th><th className={th}>Integrated</th><th className={th}>Overdue</th>
-                <th className={th}>Last activity</th><th className={th}>Avg days to first contact</th><th className={th}>Integration rate</th>
+                <th className={th}>S/N</th><th className={th}>Leader</th><th className={th}>Virtual cell or group(s)</th><th className={th}>People</th>
+                <th className={th}>Contacted</th><th className={th}>Closed</th><th className={th}>Overdue</th>
+                <th className={th}>Last activity</th><th className={th}>Avg days to first contact</th><th className={th}>Share closed</th>
                 <th className={th}>Missed service</th><th className={th}>Missed: contacted</th><th className={th}>Missed: overdue</th><th className={th}>Missed: returned</th>
               </tr></thead>} rows={rows.map((r, i) => (
                   <tr key={r.id} className={r.overdue ? "bg-red-50/40" : "hover:bg-background/60"}>
@@ -128,7 +180,7 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
                     {r.tracksFollowUps ? (
                       <>
                         <td className={`${td} num`}>{r.contacted}</td>
-                        <td className={`${td} num`}>{r.integrated}</td>
+                        <td className={`${td} num`}>{r.closed}</td>
                         <td className={`${td} num ${r.overdue ? "font-semibold text-red-700" : "text-ink-3"}`}>{r.overdue}</td>
                         <td className={td}>
                           <div className="flex flex-wrap items-center gap-2">
@@ -156,8 +208,8 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
         )}
         <div className="px-5 pb-4">
           <Note>
-            Contacted = follow-ups they logged a contact on in the period. Integrated = integrated in the period. Overdue = at the end of the period.
-            Last activity = the newest contact credited to them. Avg days to first contact = for follow-ups started in the period. Integration rate = integrated by the end of the period, of all their follow-ups.
+            Contacted = follow-ups they logged a contact on in the period. Closed = closed in the period. Overdue = at the end of the period.
+            Last activity = the newest contact credited to them. Avg days to first contact = for follow-ups started in the period. Share closed = closed by the end of the period, of all their follow-ups.
             Missed service (virtual cells only) = newcomers who missed a service whose attendance the cell submitted, the first missed service falling in the period; contacted = a contact logged and no later service missed since (at the end of the period); overdue = still needs contact 3 days after the service (after the newest missed one, once contacted); returned = contacted and then came to a later service.
             &ldquo;No activity&rdquo; is shown only for a leader who still has open follow-ups.
           </Note>
@@ -171,12 +223,12 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
           <>
             <p className={`px-5 pt-4 text-sm ${attendance.notSubmitted ? "font-medium text-red-700" : "text-green-800"}`}>
               {attendance.notSubmitted
-                ? `${attendance.notSubmitted} of ${attendance.rows.length} cell and home cell leaders have not submitted attendance for their cells yet.`
-                : `All ${attendance.rows.filter((r) => r.status !== "no_people").length} cell and home cell leaders with people have submitted attendance.`}
+                ? `${attendance.notSubmitted} of ${attendance.rows.length} virtual cell and home cell leaders have not submitted attendance for their virtual cells and home cells yet.`
+                : `All ${attendance.rows.filter((r) => r.status !== "no_people").length} virtual cell and home cell leaders with people have submitted attendance.`}
             </p>
             <div className="mt-3 overflow-x-auto">
               <PagedTable tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                  <th className={th}>S/N</th><th className={th}>Leader</th><th className={th}>Group(s)</th><th className={th}>People</th><th className={th}>Present</th><th className={th}>Attendance</th>
+                  <th className={th}>S/N</th><th className={th}>Leader</th><th className={th}>Virtual cell or home cell</th><th className={th}>People</th><th className={th}>Present</th><th className={th}>Attendance</th>
                 </tr></thead>} rows={attendance.rows.map((r, i) => (
                     <tr key={r.id} className={r.status === "not_submitted" || r.status === "partial" ? "bg-red-50/40" : "hover:bg-background/60"}>
                       <td className={tdSn}>{i + 1}</td>
@@ -207,7 +259,7 @@ export default async function Oversight({ searchParams }: { searchParams: Promis
           </>
         )}
         <div className="px-5 pb-4">
-          <Note>Always the latest Sunday service, whatever period is chosen above. This comes from the Submit attendance records: a leader has submitted when every cell and home cell they lead has been submitted (by them, or on their behalf).</Note>
+          <Note>Always the latest Sunday service, whatever period is chosen above. This comes from the Submit attendance records: a leader has submitted when every virtual cell and home cell they lead has been submitted (by them, or on their behalf).</Note>
         </div>
       </Card>
     </>
