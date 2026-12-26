@@ -97,9 +97,9 @@ export function Progress({ fus }: { fus: FollowUpView[] }) {
 }
 
 /** The person is Integrated: they joined a serving department, a home cell or a fellowship. This is not a follow-up status. */
-export function IntegratedBadge({ integrated, title }: { integrated: boolean; title?: string }) {
+export function IntegratedBadge({ integrated, title, into }: { integrated: boolean; title?: string; into?: string | null }) {
   return integrated
-    ? <span title={title} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-900"><CheckCheck size={12} aria-hidden />Integrated</span>
+    ? <span title={title} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-900"><CheckCheck size={12} aria-hidden />Integrated{into ? `: ${into}` : ""}</span>
     : <span className="inline-flex items-center whitespace-nowrap rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">Not integrated</span>;
 }
 

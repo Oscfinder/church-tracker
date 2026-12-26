@@ -7,7 +7,7 @@ import { field } from "@/components/ui";
 import { LinkSpinner, Spinner, useNav } from "@/components/spinner";
 
 type Opt = { value: string; label: string };
-export type Params = { tab: string; type: string; leader: string; q: string; group: string };
+export type Params = { tab: string; type: string; leader: string; q: string; group: string; integrated: string }; // integrated: "" (all), "yes" or "no"
 
 const href = (p: Params) => {
   const q = new URLSearchParams({ tab: p.tab });
@@ -15,6 +15,7 @@ const href = (p: Params) => {
   if (p.leader) q.set("leader", p.leader);
   if (p.q.trim()) q.set("q", p.q.trim());
   if (p.group) q.set("group", p.group);
+  if (p.integrated === "yes" || p.integrated === "no") q.set("integrated", p.integrated);
   return `/follow-ups?${q.toString()}`;
 };
 
@@ -51,7 +52,7 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
   const showType = types.length > 1 && params.tab !== "missed"; // the kind of follow-up is a follow-up idea; missed-service items always belong to a virtual cell
   const showLeader = leaders.length > 0;
   const showGroup = groups.length > 1;
-  const narrowed = !!(params.type || params.leader || params.q || params.group);
+  const narrowed = !!(params.type || params.leader || params.q || params.group || params.integrated);
   const ctl = "min-w-[13rem] flex-1";
 
   return (
@@ -90,11 +91,16 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
             {groups.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         )}
+        <select aria-label="Integrated" value={params.integrated} onChange={(e) => go({ integrated: e.target.value })} className={`${field} ${ctl}`}>
+          <option value="">All (Integrated or not)</option>
+          <option value="yes">Integrated</option>
+          <option value="no">Not integrated</option>
+        </select>
         <div className="relative min-w-[14rem] flex-[1.4]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden />
           <input type="search" value={q} onChange={(e) => onSearch(e.target.value)} placeholder="Search name or phone" aria-label="Search by name or phone" className={`${field} pl-9`} />
         </div>
-        {narrowed && <Link href={href({ tab: params.tab, type: "", leader: "", q: "", group: "" })} className="text-sm font-medium text-ink-3 underline hover:text-ink">Clear filters</Link>}
+        {narrowed && <Link href={href({ tab: params.tab, type: "", leader: "", q: "", group: "", integrated: "" })} className="text-sm font-medium text-ink-3 underline hover:text-ink">Clear filters</Link>}
       </div>
 
       {params.group && groupLabel && !showGroup && (

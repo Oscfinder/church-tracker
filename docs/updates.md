@@ -10,6 +10,17 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-27: Integrated shown on the Follow-ups screen
+- **What changed:**
+  - **Badge on every row** (all four tabs, including Missed service), under the person's name: "Integrated: [Department / Home cell / Fellowship name]" or "Not integrated".
+  - **Filter** above the table: All / Integrated / Not integrated. It works on every tab, the tab counts follow it, and it is kept in the address (`?integrated=yes|no`). "Clear filters" resets it.
+  - **Place button** on Not integrated rows, for anyone allowed to set it (a virtual cell leader for people in their cell, and full access). It opens Department, Home cell and Fellowship, showing only the ones that user may set (same rules as the profile: Department and Home cell for Members in the leader's cell, Fellowship for anyone in their cell). Each saves through the existing actions, so setting any of them sets Integrated, and the server checks the permission again.
+  - Integrated never moves a row between tabs and never closes a follow-up. No data changes, no SQL.
+- **Files:** `app/follow-ups/page.tsx`, `components/follow-up-filters.tsx`, `components/missed-table.tsx`, `components/integrated-line.tsx` (new), `components/place-button.tsx` (new), `components/ui.tsx` (`IntegratedBadge` takes the name).
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run: the badge, filter, URL memory and the Place dialog are not checked on screen, nor with each role; no real save through Place.
+- **Judgement calls:** Place also shows to full access (not only cell leaders) because it uses the same permission as the profile. Pastor and Minister rows get no Department option (the existing action refuses them). Place does nothing if no option is chosen.
+
 ## 2026-12-27: Round 3 (My people tabs, home cell attendance switched off, wording)
 - **What changed:**
   - **My people (virtual cell leader):** tabs with count badges, one at a time: All my people (default), Missed service (with an overdue badge), New members to place, Not in group chat, Not yet Integrated. The tab and the virtual cell are kept in the address (`?tab=missed&cell=...`). The welcome line is one short line; each tab's explanation is a small grey line under the tab bar for the selected tab only; empty-state messages show only inside the selected tab. A leader of several virtual cells gets a "Virtual cell: All / Cell 1 / Cell 2" dropdown that filters every tab. Paged tables and spinners on every tab; the tabs scroll sideways on a phone. "Not in group chat" has a "Mark as added" button on each row.

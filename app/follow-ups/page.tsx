@@ -12,10 +12,12 @@ import { MISSED_OVERDUE_DAYS, openItems, type MissedItem } from "@/lib/missed-se
 import { FollowUpFilters } from "@/components/follow-up-filters";
 import { unitsText, withUnits } from "@/lib/leader-label";
 import { Card, ClosedNotIntegratedBadge, Empty, PageHeader, PersonLink, StatusPill, td, tdSn, th } from "@/components/ui";
+import { IntegratedLine } from "@/components/integrated-line";
+import type { Scope } from "@/lib/scope";
 import { PagedTable } from "@/components/paged-table";
 
 // type, leader, q and group are filters; tab picks the stage. status/touchpoint/overdue links from before still land somewhere sensible.
-type SP = { tab?: string; type?: string; leader?: string; q?: string; group?: string; status?: string; touchpoint?: string };
+type SP = { tab?: string; type?: string; leader?: string; q?: string; group?: string; status?: string; touchpoint?: string; integrated?: string };
 
 const METHOD_LABEL: Record<ContactMethod, string> = { call: "Called", sms: "SMS sent", whatsapp: "WhatsApp", visit: "Visited" };
 const LIMIT = 150;
@@ -36,13 +38,15 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
   const leader = sp.leader ?? "";
   const q = (sp.q ?? "").trim();
   const group = sp.group ?? "";
+  const integrated = sp.integrated === "yes" || sp.integrated === "no" ? sp.integrated : "";
+  const intOk = (p?: { integrated: boolean }) => !integrated || (integrated === "yes") === !!p?.integrated;
   const qLower = q.toLowerCase();
 
   // Everything except the tab: the tab counts follow these filters.
   const base = mine.filter((f) =>
     (!type || f.touchpoint === type) &&
     (!leader || f.responsible === leader) &&
-    (!group || f.group_id === group) &&
+    (!group || f.group_id === group) && intOk(f.person) &&
     (!q || f.person.full_name.toLowerCase().includes(qLower) || (f.person.phone ?? "").replace(/\s/g, "").includes(q.replace(/\s/g, ""))));
 
   const needs = base.filter((f) => f.status === "pending");
@@ -56,7 +60,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
   const missedAccess = scope.full || ownCellIds.size > 0;
   const missedBase = !missedAccess ? [] : openItems(m.missed).filter((i) =>
     (scope.full || ownCellIds.has(i.cellId)) &&
-    (!leader || i.leaderName === leader) && (!group || i.cellId === group) &&
+    (!leader || i.leaderName === leader) && (!group || i.cellId === group) && intOk(m.personById.get(i.personId)) &&
     (!q || (m.personById.get(i.personId)?.full_name ?? "").toLowerCase().includes(qLower) || (m.personById.get(i.personId)?.phone ?? "").replace(/\s/g, "").includes(q.replace(/\s/g, ""))));
   const missedRows = [...missedBase].sort((a, b) => Number(b.overdue) - Number(a.overdue) || Number(a.status === "contacted") - Number(b.status === "contacted") || a.startDate.localeCompare(b.startDate));
   const counts2 = { ...counts, missed: missedAccess ? missedBase.length : null, missedOverdue: missedBase.filter((i) => i.overdue).length };
@@ -73,7 +77,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
     tab === "closed" ? (b.closedAt ?? "").localeCompare(a.closedAt ?? "")
       : rank(b) - rank(a) || waited(b) - waited(a));
   const rows = matching.slice(0, LIMIT);
-  const narrowed = !!(type || leader || q || group);
+  const narrowed = !!(type || leader || q || group || integrated);
 
   // One option per person responsible (the filter matches their name). A group leader's label lists every group they lead: "Bayo Adekunle - Cell 1, Home Cell 2".
   // A Pastoral Care member or Coordinator is listed with "Pastoral Care".
@@ -97,14 +101,14 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
       <PageHeader title="Follow-ups" subtitle="Call, message or visit each person, and log every contact here. Closing a follow-up does not change the person's stage or whether they are Integrated." />
 
       <FollowUpFilters
-        params={{ tab, type, leader, q, group }} counts={counts2}
+        params={{ tab, type, leader, q, group, integrated }} counts={counts2}
         types={typeKeys.map((tp) => ({ value: tp, label: TOUCHPOINT_LABEL[tp] }))}
         leaders={leaderOptions}
         groups={ownGroups.map((g) => ({ value: g.id, label: g.name }))}
         groupLabel={groupObj ? `${groupObj.name}${groupObj.leader_name ? ` (${groupObj.leader_name})` : ""}` : null}
       />
 
-      {tab === "missed" ? <MissedTab items={missedRows} m={m} narrowed={narrowed} /> : <>
+      {tab === "missed" ? <MissedTab items={missedRows} m={m} narrowed={narrowed} scope={scope} /> : <>
       <p className="mb-3 text-sm text-ink-3">
         {tab === "needs" && "No contact has been logged yet. Overdue = waiting more than 3 days for a first contact."}
         {tab === "progress" && "A contact has been logged and the follow-up is still open. Overdue = no new contact logged for 14 days or more."}
@@ -132,6 +136,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                       <td className={td}>
                         <PersonLink id={f.person.id} name={f.person.full_name} />
                         {f.person.phone && <a href={`tel:${f.person.phone}`} className="block text-xs text-ink-3 hover:text-brand">{f.person.phone}</a>}
+                        <IntegratedLine p={f.person} m={m} scope={scope} />
                         {tab === "closed" && f.person.closedNotIntegrated && <div className="mt-1"><ClosedNotIntegratedBadge /></div>}
                       </td>
                       <td className={td}>
@@ -176,7 +181,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
 }
 
 /** The Missed service tab: the shared table with a short explanation above it. */
-async function MissedTab({ items, m, narrowed }: { items: MissedItem[]; m: Awaited<ReturnType<typeof loadModel>>; narrowed: boolean }) {
+async function MissedTab({ items, m, narrowed, scope }: { items: MissedItem[]; m: Awaited<ReturnType<typeof loadModel>>; narrowed: boolean; scope: Scope }) {
   const authors = await loadAuthors();
   const rows = items.slice(0, LIMIT);
   return (
@@ -186,7 +191,7 @@ async function MissedTab({ items, m, narrowed }: { items: MissedItem[]; m: Await
         It clears when they attend a later service or become a member. If they miss another service after your last contact it goes back to Needs first contact. Overdue = still Needs first contact {MISSED_OVERDUE_DAYS} days after the service (after the newest missed one, once you have contacted them).
         {" "}Showing <span className="font-medium text-ink-2">{rows.length}</span>{items.length > LIMIT && <> of {items.length}</>}.
       </p>
-      <MissedTable items={rows} m={m} empty={narrowed ? "No missed-service items match these filters." : "No one is waiting to be followed up for a missed service."} clearHref={narrowed ? "/follow-ups?tab=missed" : undefined} authors={authors} />
+      <MissedTable items={rows} m={m} empty={narrowed ? "No missed-service items match these filters." : "No one is waiting to be followed up for a missed service."} clearHref={narrowed ? "/follow-ups?tab=missed" : undefined} authors={authors} scope={scope} />
     </>
   );
 }
