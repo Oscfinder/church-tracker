@@ -7,11 +7,10 @@ import { field } from "@/components/ui";
 import { LinkSpinner, Spinner, useNav } from "@/components/spinner";
 
 type Opt = { value: string; label: string };
-export type Params = { tab: string; type: string; leader: string; q: string; group: string; integrated: string }; // integrated: "" (all), "yes" or "no"
+export type Params = { tab: string; leader: string; q: string; group: string; integrated: string }; // integrated: "" (all), "yes" or "no"
 
 const href = (p: Params) => {
   const q = new URLSearchParams({ tab: p.tab });
-  if (p.type) q.set("type", p.type);
   if (p.leader) q.set("leader", p.leader);
   if (p.q.trim()) q.set("q", p.q.trim());
   if (p.group) q.set("group", p.group);
@@ -23,10 +22,9 @@ const href = (p: Params) => {
  * Four tabs (where a follow-up is in its journey) and one filter row. Filters that do not apply are hidden:
  * a leader has no "person responsible" filter (it is always them), and sees a kind-of-follow-up filter only if more than one kind applies.
  */
-export function FollowUpFilters({ params, counts, types, leaders, groups, groupLabel }: {
+export function FollowUpFilters({ params, counts, leaders, groups, groupLabel }: {
   params: Params;
   counts: { needs: number; needsOverdue: number; progress: number; closed: number; missed: number | null; missedOverdue: number }; // missed: null = this user has no virtual cell, so no Missed service tab
-  types: Opt[];     // responsible group (touchpoint): shown when there is a choice
   leaders: Opt[];   // leader names: full access only
   groups: Opt[];    // the leader's own groups: shown to a leader who leads more than one
   groupLabel: string | null;
@@ -49,11 +47,10 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
     { key: "closed", label: "Closed", n: counts.closed, badge: 0 },
     ...(counts.missed === null ? [] : [{ key: "missed", label: "Missed service", n: counts.missed, badge: counts.missedOverdue }]),
   ];
-  const showType = types.length > 1 && params.tab !== "missed"; // the kind of follow-up is a follow-up idea; missed-service items always belong to a virtual cell
   const showLeader = leaders.length > 0;
   const showGroup = groups.length > 1;
-  const narrowed = !!(params.type || params.leader || params.q || params.group || params.integrated);
-  const ctl = "min-w-[13rem] flex-1";
+  const narrowed = !!(params.leader || params.q || params.group || params.integrated);
+  const ctl = "min-w-[12rem] flex-1 sm:max-w-xs";
 
   return (
     <div className="mb-4 space-y-3">
@@ -73,15 +70,15 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
 
       <div className="flex flex-wrap items-center gap-3">
         {router.pending && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-ink-3"><Spinner /> Loading…</span>}
-        {showType && (
-          <select aria-label="Kind of follow-up" value={params.type} onChange={(e) => go({ type: e.target.value })} className={`${field} ${ctl}`}>
-            <option value="">All kinds of follow-up</option>
-            {types.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        )}
+        <div role="group" aria-label="Integrated" className="inline-flex overflow-hidden rounded-lg border border-line bg-surface text-sm">
+          {([["", "All"], ["yes", "Integrated"], ["no", "Not integrated"]] as const).map(([v, l]) => (
+            <button key={v} type="button" aria-pressed={params.integrated === v} onClick={() => go({ integrated: v })}
+              className={`px-3 py-2 font-medium ${params.integrated === v ? "bg-brand text-white" : "text-ink-2 hover:bg-background"}`}>{l}</button>
+          ))}
+        </div>
         {showLeader && (
           <select aria-label="Person responsible" value={params.leader} onChange={(e) => go({ leader: e.target.value })} className={`${field} ${ctl}`}>
-            <option value="">Everyone responsible</option>
+            <option value="">Responsible: everyone</option>
             {leaders.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         )}
@@ -91,16 +88,11 @@ export function FollowUpFilters({ params, counts, types, leaders, groups, groupL
             {groups.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         )}
-        <select aria-label="Integrated" value={params.integrated} onChange={(e) => go({ integrated: e.target.value })} className={`${field} ${ctl}`}>
-          <option value="">All (Integrated or not)</option>
-          <option value="yes">Integrated</option>
-          <option value="no">Not integrated</option>
-        </select>
-        <div className="relative min-w-[14rem] flex-[1.4]">
+        <div className="relative min-w-[12rem] flex-[1.4]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden />
           <input type="search" value={q} onChange={(e) => onSearch(e.target.value)} placeholder="Search name or phone" aria-label="Search by name or phone" className={`${field} pl-9`} />
         </div>
-        {narrowed && <Link href={href({ tab: params.tab, type: "", leader: "", q: "", group: "", integrated: "" })} className="text-sm font-medium text-ink-3 underline hover:text-ink">Clear filters</Link>}
+        {narrowed && <Link href={href({ tab: params.tab, leader: "", q: "", group: "", integrated: "" })} className="text-sm font-medium text-ink-3 underline hover:text-ink">Clear filters</Link>}
       </div>
 
       {params.group && groupLabel && !showGroup && (

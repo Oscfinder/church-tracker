@@ -10,6 +10,21 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-27: Follow-ups redesigned, one row per person
+- **What changed:**
+  - **One row per person** with three columns: Person | Pastoral Care | Virtual cell. The Person cell has the name, stage, phone, the Integrated badge and the Place button. Each follow-up cell shows who is responsible (or "Not assigned" with an Assign button), the status chip, a small red "Overdue" tag, the last contact (or "Not contacted yet, waiting Nd"), and its own Log contact and Close. "Pastoral Care: [status]" is gone from the cell column. Each follow-up keeps its own status, overdue flag, Log contact and Close.
+  - **Tabs** (Needs first contact, In progress, Closed, Missed service) show a person when any of their follow-ups has that status; the badges count people. A follow-up that is not in the tab's status is shown dimmed with its own status. Within a tab, people with an overdue follow-up come first, then the longest wait.
+  - **Who sees what:** a Pastoral Care member sees only the Pastoral Care column, a virtual cell leader only the Virtual cell column, full access both.
+  - **Integrated:** green "Integrated: [name]" and an amber outline "Not integrated". The dropdown is replaced by a segmented control All | Integrated | Not integrated, kept in the URL.
+  - **Filters on one line:** segmented control, Responsible, search (plus the "which of my groups" dropdown, only for a leader of more than one). The "All kinds of follow-up" dropdown is removed. Responsible and group now pick people (anyone with a follow-up that matches), and the row still shows all their follow-ups.
+  - **Rows and table:** more padding, "Assign first" is now an "Assign" button (to the person's profile, Admin/Pastor/Minister/Coordinator only as before), sticky header while scrolling, one-line explanation under the tabs, paged table and spinners kept. On a phone each person is a card with the three parts stacked and labelled.
+  - Missed service tab: same table as before (it already has one row per person and service), with the new filters.
+  - No data changes, no SQL.
+- **Files:** `app/follow-ups/page.tsx`, `components/follow-up-filters.tsx`, `components/ui.tsx` (Not integrated badge style).
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run: the layout, sticky header, phone cards, segmented control, dimming, and each role's view (Pastoral Care member, leader, Coordinator) were not looked at on screen; Log contact, Close and Place were not used.
+- **Judgement calls:** older homogeneous group or fellowship follow-ups (a few still exist) are shown inside the Virtual cell column, labelled with their type, so none disappear. The Not integrated amber outline also applies on the person's profile. The 150-row cap on these tabs is removed (the pager handles size); Missed service keeps it. The old `?type=` link is ignored.
+
 ## 2026-12-27: Church structure in tabs
 - **What changed:** the Church structure page now has tabs with count badges, one visible at a time: Virtual cells (default), Home cells, Homogeneous groups, Fellowships, Departments. The tab is kept in the address (`?tab=departments`). Each tab's explanation is a small grey line under the tab bar, for the selected tab only; the page description is one line. The single "Add cell or group" button is gone: Virtual cells, Home cells and Homogeneous groups each have their own "Add virtual cell / home cell / homogeneous group" button that adds only that type (no type dropdown). Fellowships have no add button. Departments keep their existing "Add department" form inside the tab. Every table is unchanged (leader, members, follow-ups closed, Edit, Delete, the follow-up link, Admin-only Delete), with the same paged tables. On a phone the tabs scroll sideways. No data changes, no SQL.
 - **Files:** `app/groups/page.tsx`, `components/structure-tabs.tsx` (new), `components/add-group-modal.tsx`.
