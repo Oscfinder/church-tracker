@@ -9,6 +9,7 @@ import { newBatch } from "./email";
 import { noteInvalidEmail, notifyAssignment, notifyCellJoined, notifyPastoralAssigned, notifyRegistration, type CellAssignment, type PastoralAssignment, type Tally } from "./notify";
 import { CELL_FOLLOW_UP_MONTHS, CELL_SIZE } from "./compute";
 import { findMatches, normName, normPhone, type DupPerson } from "./duplicates";
+import { HOME_CELL_ATTENDANCE_ENABLED } from "./features";
 import { isLockedForLeaders, loadActiveSubmissions } from "./attendance-lock";
 import { addMonths, todayISO } from "./dates";
 import { birthdayColumns, makeFullName, readBirthday, readFirstTimerDetails, tidyName, toMarital } from "./person-info";
@@ -233,7 +234,7 @@ export async function submitAttendance(fd: FormData) {
   if (!cellId || !serviceId) return;
   const db = getDb();
   const cell = check(await db.from("groups").select("*").eq("id", cellId).maybeSingle()) as Group | null;
-  if (!cell || (cell.kind !== "cell" && cell.kind !== "home_cell")) return;
+  if (!cell || (cell.kind !== "cell" && !(HOME_CELL_ATTENDANCE_ENABLED && cell.kind === "home_cell"))) return; // home cells do not take attendance for now
   const ownLeader = cell.leader_id === user.personId;
   if (!ownLeader && !isFullAccess(user.role)) return; // the cell's own leader, or full access on their behalf; nobody else
   const onBehalf = !ownLeader;

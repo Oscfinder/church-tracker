@@ -1,5 +1,6 @@
 import { diffDays } from "./dates";
 import { isOverdueAt } from "./followup-rules";
+import { HOME_CELL_ATTENDANCE_ENABLED } from "./features";
 import { STAGE_LABEL, membersOfGroup, type FollowUpView, type Model } from "./compute";
 import type { Period } from "./reports";
 import type { AttendanceSubmission, ContactLog, Group } from "./types";
@@ -176,7 +177,7 @@ export function attendanceCheck(m: Model): AttendanceCheck {
 
   const rows: AttendanceRow[] = [];
   for (const [id, groups] of groupsByLeader(m)) {
-    const mine = groups.filter((g) => g.kind === "cell" || g.kind === "home_cell");
+    const mine = groups.filter((g) => g.kind === "cell" || (HOME_CELL_ATTENDANCE_ENABLED && g.kind === "home_cell")); // home cells do not take attendance for now
     const person = m.personById.get(id);
     if (!mine.length || !person) continue;
     const ids = new Set<string>();

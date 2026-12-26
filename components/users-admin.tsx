@@ -15,7 +15,7 @@ const ROLE_OPTIONS = [
   { v: "minister", l: "Minister", hint: "Full access, including Users. Cannot create or change Pastoral Care logins" },
   { v: "pastoral_coordinator", l: "Pastoral Care Coordinator", hint: "Assigns people and follows up. Sees Unassigned, all Pastoral Care follow-ups and First timers. No Dashboard, Reports, Oversight or Users. Only an admin or pastor can create or change this login" },
   { v: "pastoral_team", l: "Pastoral Care member", hint: "Follow-up only: sees just the first timers assigned to them. Only an admin or pastor can create or change this login" },
-  { v: "leader", l: "Leader", hint: "Sees the people and follow-ups of the groups they lead (virtual cell, home cell, homogeneous group or fellowship)" },
+  { v: "leader", l: "Virtual cell leader", hint: "Sees the people and follow-ups of the virtual cells they lead (and any homogeneous group or fellowship). Home cells are not active yet" },
 ];
 
 export type PersonChoice = { id: string; label: string };

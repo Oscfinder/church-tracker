@@ -49,7 +49,7 @@ export function MissedTable({ items, m, empty, clearHref, authors }: { items: Mi
                     </td>
                     <td className={td}>
                       <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${i.overdue ? "bg-red-100 text-red-800" : STATUS[i.status]}`}>
-                        {i.overdue ? "Overdue" : i.status === "needs" ? "Needs contact" : "Contacted"}
+                        {i.overdue ? "Overdue" : i.status === "needs" ? "Needs first contact" : "Contacted"}
                       </span>
                       {i.again && <div className="mt-1 text-xs text-ink-3">Missed again since the last contact</div>}
                     </td>

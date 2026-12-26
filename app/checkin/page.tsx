@@ -3,6 +3,7 @@ import { requireAttendanceAccess } from "@/lib/auth";
 import { CheckCircle2 } from "lucide-react";
 import { loadModel } from "@/lib/db";
 import { STAGE_LABEL, inCellWindow } from "@/lib/compute";
+import { HOME_CELL_ATTENDANCE_ENABLED } from "@/lib/features";
 import { fmtDateTime, fmtLong, fmtShort } from "@/lib/dates";
 import { loadActiveSubmissions, loadLatestReopens } from "@/lib/attendance-lock";
 import { LeaderBars, SubmissionPanel, type PanelRow } from "@/components/submission-panel";
@@ -15,13 +16,13 @@ import { Card, PageHeader } from "@/components/ui";
 
 export default async function CheckIn({ searchParams }: { searchParams: Promise<{ service?: string; added?: string; notice?: string }> }) {
   const sp = await searchParams;
-  // Full access, or a leader of a virtual cell or home cell. Group and fellowship leaders are sent to /my-people.
+  // Full access, or a leader of a virtual cell. Everyone else is sent to their own page. (Home cells do not take attendance for now: lib/features.ts.)
   const { user, scope } = await requireAttendanceAccess();
   const full = scope.full;
   const m = await loadModel();
   const allServices = [...m.services].reverse(); // newest first
 
-  // A leader sees and marks only the people in their own cells and home cells.
+  // A leader sees and marks only the people in their own virtual cells.
   const people = full ? m.people : m.people.filter((p) => scope.canMarkAttendance(p));
 
   // Full access keeps its default (the latest service). A leader opens the latest Sunday service.
@@ -39,9 +40,9 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
   // Submitted cells for this service: cell id -> who submitted and when. A leader's people in a submitted cell are read-only.
   const submissions = service ? await loadActiveSubmissions(service.id) : new Map();
   const reopens = service && full ? await loadLatestReopens(service.id) : new Map(); // who re-opened a cell, when and why: full access only
-  const ledCells = full ? [] : scope.groups.filter((g) => g.kind === "cell" || g.kind === "home_cell");
-  const cellsForPanel = full ? [...m.cells, ...m.homeCells] : ledCells; // full access sees every cell; a leader only their own
-  const lockedFor = (p: { cell_id: string | null; home_cell_id: string | null }) => !full && [p.cell_id, p.home_cell_id].some((id) => !!id && submissions.has(id));
+  const ledCells = full ? [] : scope.groups.filter((g) => g.kind === "cell" || (HOME_CELL_ATTENDANCE_ENABLED && g.kind === "home_cell"));
+  const cellsForPanel = full ? [...m.cells, ...(HOME_CELL_ATTENDANCE_ENABLED ? m.homeCells : [])] : ledCells; // full access sees every cell; a leader only their own
+  const lockedFor = (p: { cell_id: string | null; home_cell_id: string | null }) => !full && [p.cell_id, HOME_CELL_ATTENDANCE_ENABLED ? p.home_cell_id : null].some((id) => !!id && submissions.has(id));
   const panelRows = cellsForPanel.map((g) => {
     // Counts are for the congregation (leaders and other logins are left out). A virtual cell counts its people for 6 months from when each was put in it, Members included.
     const members = m.congregation.filter((p) => (g.kind === "cell" ? p.cell_id === g.id && inCellWindow(p.virtual_cell_assigned_at, m.today) : p.home_cell_id === g.id));

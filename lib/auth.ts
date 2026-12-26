@@ -16,7 +16,7 @@ import { buildScope, type PersonScopeFields, type Scope } from "./scope";
 export type AuthUser = { id: string; email: string; name: string; role: AppRole; personId: string; mustChangePassword: boolean };
 
 export const ROLE_LABEL: Record<AppRole, string> = {
-  admin: "Admin", pastor: "Pastor", minister: "Minister", pastoral_coordinator: "Pastoral Care Coordinator", pastoral_team: "Pastoral Care member", leader: "Leader",
+  admin: "Admin", pastor: "Pastor", minister: "Minister", pastoral_coordinator: "Pastoral Care Coordinator", pastoral_team: "Pastoral Care member", leader: "Virtual cell leader",
 };
 export const ROLES: AppRole[] = ["admin", "pastor", "minister", "pastoral_coordinator", "pastoral_team", "leader"];
 /** Admin, pastor and minister see and change everything, including the Users screen. */

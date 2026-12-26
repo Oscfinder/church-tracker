@@ -62,6 +62,15 @@ export default async function MyTodo() {
   const user = await requireUser();
   const scope = await getScope();
   if (scope.full) redirect("/"); // admin, pastor and minister have the Dashboard, with its own to-do strip
+  // A login whose only group is a home cell: home cells do not take attendance for now (lib/features.ts).
+  if (scope.homeCellOnly) {
+    return (
+      <>
+        <PageHeader title="My to-do" subtitle={`Welcome, ${user.name} (${ROLE_LABEL[user.role]}).`} />
+        <Card><p className="py-6 text-center text-sm text-ink-2">Home cells aren&apos;t active yet. Nothing for you to do here.</p></Card>
+      </>
+    );
+  }
   const m = await loadModel();
   const sections: ReactNode[] = [];
 
@@ -102,7 +111,7 @@ export default async function MyTodo() {
       );
     }
   } else {
-    // A leader: virtual cell, home cell, homogeneous group or fellowship.
+    // A leader: virtual cell, homogeneous group or fellowship (home cells are switched off for now).
     const cellIds = new Set(scope.groups.filter((g) => g.kind === "cell").map((g) => g.id));
     const mineFu = m.followUps.filter((f) => scope.canActOnFollowUp(followUpScope(f)) && f.touchpoint !== "pastoral_care");
     const notContacted = mineFu.filter((f) => f.status === "pending").sort(byUrgency);
@@ -115,23 +124,23 @@ export default async function MyTodo() {
     const attDue = !!check.service && !!mineAtt && (mineAtt.status === "not_submitted" || mineAtt.status === "partial");
     sections.push(
       <Section key="nc" title="People not yet contacted" count={notContacted.length} href="/follow-ups"><FollowUpList items={notContacted} /></Section>,
-      <Section key="ms" title="Missed service: people to call" count={missed.length} href="/my-people">
+      <Section key="ms" title="Missed service: people to call" count={missed.length} href="/my-people?tab=missed">
         <PeopleList people={missed.map((i) => ({ id: i.personId, full_name: m.personById.get(i.personId)?.full_name ?? "Unknown" }))} note={(id) => (missed.find((i) => i.personId === id)?.overdue ? "Overdue" : "")} />
       </Section>,
-      <Section key="gc" title="Not yet added to the group chat" count={noChat.length} href="/my-people"><PeopleList people={noChat} /></Section>,
+      <Section key="gc" title="Not yet added to the group chat" count={noChat.length} href="/my-people?tab=chat"><PeopleList people={noChat} /></Section>,
       attDue && check.service ? (
         <Section key="att" title="Attendance not yet submitted" count={1} href="/checkin">
           <p className="text-sm text-ink-2">You have not submitted attendance for the latest service ({check.service.date}).</p>
         </Section>
       ) : null,
-      <Section key="ni" title="People in my virtual cell not yet Integrated" count={notIntegrated.length} href="/my-people"><PeopleList people={notIntegrated} /></Section>,
+      <Section key="ni" title="People in my virtual cell not yet Integrated" count={notIntegrated.length} href="/my-people?tab=integrated"><PeopleList people={notIntegrated} /></Section>,
     );
   }
 
   const shown = sections.filter(Boolean);
   return (
     <>
-      <PageHeader title="My to-do" subtitle={`Welcome, ${user.name}. You are signed in as ${ROLE_LABEL[user.role]}. Only what needs you is shown.`} />
+      <PageHeader title="My to-do" subtitle={`Welcome, ${user.name} (${ROLE_LABEL[user.role]}). Only what needs you is shown.`} />
       {shown.length === 0 ? <Card><p className="py-6 text-center text-sm text-ink-3">Nothing needs you right now.</p></Card> : <div className="space-y-6">{shown}</div>}
     </>
   );

@@ -183,7 +183,7 @@ async function MissedTab({ items, m, narrowed }: { items: MissedItem[]; m: Await
     <>
       <p className="mb-3 text-sm text-ink-3">
         Newcomers (first, second or third timers) in a virtual cell who were not marked present at a service whose attendance the cell has submitted.
-        It clears when they attend a later service or become a member. If they miss another service after your last contact it goes back to Needs contact. Overdue = still Needs contact {MISSED_OVERDUE_DAYS} days after the service (after the newest missed one, once you have contacted them).
+        It clears when they attend a later service or become a member. If they miss another service after your last contact it goes back to Needs first contact. Overdue = still Needs first contact {MISSED_OVERDUE_DAYS} days after the service (after the newest missed one, once you have contacted them).
         {" "}Showing <span className="font-medium text-ink-2">{rows.length}</span>{items.length > LIMIT && <> of {items.length}</>}.
       </p>
       <MissedTable items={rows} m={m} empty={narrowed ? "No missed-service items match these filters." : "No one is waiting to be followed up for a missed service."} clearHref={narrowed ? "/follow-ups?tab=missed" : undefined} authors={authors} />

@@ -1,6 +1,7 @@
 import type { Group } from "./types";
 import { inCellWindow, isMemberStage, type Stage } from "./compute";
 import { todayISO } from "./dates";
+import { HOME_CELL_ATTENDANCE_ENABLED } from "./features";
 
 // What a person may see and do, worked out once from their login and the groups they lead (groups.leader_id = their person id).
 // Admin, pastor and minister are "full": no limits. A Pastoral Care member sees only the people assigned to them; the Coordinator also sees
@@ -23,8 +24,10 @@ export type Scope = {
   full: boolean;
   /** Set for a Pastoral Care member or Coordinator, null for everyone else. */
   pastoral: PastoralScope | null;
-  /** The groups this person leads (empty for full access and for Pastoral Care logins). */
+  /** The groups this person leads (empty for full access and for Pastoral Care logins). Home cells are left out while HOME_CELL_ATTENDANCE_ENABLED is false. */
   groups: Group[];
+  /** A leader whose only groups are home cells, while home cells are switched off: they have nothing to do yet. */
+  homeCellOnly: boolean;
   /** Mark attendance: full access, or leading a virtual cell or a home cell. */
   canTakeAttendance: boolean;
   /** The Follow-ups page: full access, a Pastoral Care login, or leading a virtual cell, homogeneous group or fellowship. */
@@ -49,7 +52,10 @@ export type Scope = {
   canSeeFollowUp: (f: FollowUpScopeFields) => boolean;
 };
 
-export function buildScope(groups: Group[], full: boolean, pastoral: PastoralScope | null = null, today: string = todayISO()): Scope {
+export function buildScope(allGroups: Group[], full: boolean, pastoral: PastoralScope | null = null, today: string = todayISO()): Scope {
+  // Home cells do not take attendance for now (lib/features.ts): they are left out of what a leader leads.
+  const groups = HOME_CELL_ATTENDANCE_ENABLED ? allGroups : allGroups.filter((g) => g.kind !== "home_cell");
+  const homeCellOnly = !full && !pastoral && allGroups.length > 0 && groups.length === 0;
   const of = (kind: Group["kind"]) => groups.filter((g) => g.kind === kind);
   const cells = of("cell"), homeCells = of("home_cell"), homogeneous = of("homogeneous"), fellowships = of("fellowship");
   const ids = (list: Group[]) => new Set(list.map((g) => g.id));
@@ -67,6 +73,7 @@ export function buildScope(groups: Group[], full: boolean, pastoral: PastoralSco
     full,
     pastoral,
     groups: full ? [] : groups,
+    homeCellOnly,
     canTakeAttendance: full || cells.length > 0 || homeCells.length > 0,
     canFollowUp: full || !!pastoral || followUpGroupIds.size > 0,
     canAssign: full || coordinator,
