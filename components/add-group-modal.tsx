@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Plus, X } from "lucide-react";
 import { createGroup } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
@@ -22,37 +22,33 @@ export const LEADER_GROUPS = [
   { stage: "member", label: "Members" },
 ];
 
-/** "Add cell or group" modal for the Church structure page. Fellowships are not listed: the four are fixed, and each person is placed in one on their profile. */
-export function AddGroupModal({ leaders }: { leaders: Leader[] }) {
+/** The add modal on each Church structure tab: it adds only that one type (virtual cell, home cell or homogeneous group). Fellowships are fixed, so they have none. */
+export function AddGroupModal({ leaders, kind }: { leaders: Leader[]; kind: (typeof KINDS)[number]["v"] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  const [kind, setKind] = useState<(typeof KINDS)[number]["v"]>("cell");
   const close = () => dialog.current?.close();
   const current = KINDS.find((k) => k.v === kind)!;
 
   return (
     <>
       <button type="button" className={btn} onClick={() => dialog.current?.showModal()}>
-        <Plus size={15} aria-hidden /> Add cell or group
+        <Plus size={15} aria-hidden /> Add {current.l.toLowerCase()}
       </button>
 
       <dialog
         ref={dialog}
-        onClose={() => { form.current?.reset(); setKind("cell"); }}
+        onClose={() => form.current?.reset()}
         onClick={(e) => { if (e.target === dialog.current) close(); }}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
         <form ref={form} action={async (fd) => { try { await createGroup(fd); } finally { close(); } }} className="space-y-3 p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-ink">Add a cell or group</h2>
+            <h2 className="text-base font-semibold text-ink">Add {current.l.toLowerCase()}</h2>
             <button type="button" onClick={close} aria-label="Close" className="rounded p-1 text-ink-3 hover:bg-background"><X size={16} /></button>
           </div>
 
-          <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="g_kind">Type</label>
-            <select id="g_kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} className={field}>
-              {KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
-            </select>
-            <p className="mt-1 text-xs text-ink-3">{current.hint}</p></div>
+          <input type="hidden" name="kind" value={kind} />
+          <p className="text-xs text-ink-3">{current.hint}</p>
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="g_name">Name</label>
             <input id="g_name" name="name" type="text" required placeholder={kind === "cell" ? "e.g. Cell 13" : kind === "home_cell" ? "e.g. Home Cell 7" : "e.g. Ascent"} className={field} /></div>
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="g_leader">Leader (optional)</label>

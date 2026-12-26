@@ -10,6 +10,13 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-27: Church structure in tabs
+- **What changed:** the Church structure page now has tabs with count badges, one visible at a time: Virtual cells (default), Home cells, Homogeneous groups, Fellowships, Departments. The tab is kept in the address (`?tab=departments`). Each tab's explanation is a small grey line under the tab bar, for the selected tab only; the page description is one line. The single "Add cell or group" button is gone: Virtual cells, Home cells and Homogeneous groups each have their own "Add virtual cell / home cell / homogeneous group" button that adds only that type (no type dropdown). Fellowships have no add button. Departments keep their existing "Add department" form inside the tab. Every table is unchanged (leader, members, follow-ups closed, Edit, Delete, the follow-up link, Admin-only Delete), with the same paged tables. On a phone the tabs scroll sideways. No data changes, no SQL.
+- **Files:** `app/groups/page.tsx`, `components/structure-tabs.tsx` (new), `components/add-group-modal.tsx`.
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run (tab switching, URL memory, each add dialog, sideways scroll on a phone); no real add or delete.
+- **Judgement calls:** an unknown `?tab=` falls back to Virtual cells. The Departments add control is the inline form already on that tab, not a dialog.
+
 ## 2026-12-27: Integrated shown on the Follow-ups screen
 - **What changed:**
   - **Badge on every row** (all four tabs, including Missed service), under the person's name: "Integrated: [Department / Home cell / Fellowship name]" or "Not integrated".

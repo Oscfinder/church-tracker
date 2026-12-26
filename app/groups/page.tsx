@@ -7,9 +7,11 @@ import type { Group } from "@/lib/types";
 import { AddGroupModal } from "@/components/add-group-modal";
 import { GroupTable, type GroupRow } from "@/components/group-table";
 import { DepartmentsPanel } from "@/components/departments-panel";
+import { StructureTabs } from "@/components/structure-tabs";
 import { Card, PageHeader } from "@/components/ui";
 
-export default async function Groups() {
+export default async function Groups({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const sp = await searchParams;
   const me = await requireFullAccess(); // login + role check on the server (the proxy is only a first gate)
   const isAdmin = me.role === "admin"; // only the Admin sees the Delete buttons (the server checks again)
   const m = await loadModel();
@@ -28,12 +30,12 @@ export default async function Groups() {
   const led = groupsByLeader(m);
   const leaders = m.people.filter((p) => isMemberStage(p.stage)).map((p) => ({ id: p.id, name: p.full_name, stage: p.stage, units: unitsText(led.get(p.id) ?? []) }));
 
-  const sections: { title: string; empty: string; rows: GroupRow[] }[] = [
-    { title: "Virtual cells (newcomers)", empty: "No virtual cells yet.", rows: m.cells.map((c) => rowFor(c, CELL_SIZE)) },
-    { title: "Home cells (members)", empty: "No home cells yet.", rows: m.homeCells.map((c) => rowFor(c)) },
-    { title: "Homogeneous groups", empty: "No groups yet.", rows: m.homogeneous.map((g) => rowFor(g)) },
-    { title: "Fellowships", empty: "No fellowships yet.", rows: m.fellowships.map((g) => rowFor(g)) },
-  ];
+  const sections = {
+    cells: { empty: "No virtual cells yet.", rows: m.cells.map((c) => rowFor(c, CELL_SIZE)) },
+    home: { empty: "No home cells yet.", rows: m.homeCells.map((c) => rowFor(c)) },
+    homogeneous: { empty: "No groups yet.", rows: m.homogeneous.map((g) => rowFor(g)) },
+    fellowships: { empty: "No fellowships yet.", rows: m.fellowships.map((g) => rowFor(g)) },
+  };
 
   const departments = m.departments.map((d) => ({
     id: d.id, name: d.name,
@@ -41,24 +43,26 @@ export default async function Groups() {
     interested: m.people.filter((p) => p.interest_department_id === d.id).length,
   })).sort((a, b) => a.name.localeCompare(b.name));
 
+  const TABS = [
+    { key: "cells", label: "Virtual cells", n: sections.cells.rows.length, kind: "cell" as const, help: "Newcomer cells of 5, with how many follow-ups each has closed." },
+    { key: "home", label: "Home cells", n: sections.home.rows.length, kind: "home_cell" as const, help: "Cells for members, with no size limit." },
+    { key: "homogeneous", label: "Homogeneous groups", n: sections.homogeneous.rows.length, kind: "homogeneous" as const, help: "Groups newcomers and members can be placed in, like Trailblazers or Ascent." },
+    { key: "fellowships", label: "Fellowships", n: sections.fellowships.rows.length, kind: null, help: "The fixed fellowships. A person is placed in one from their profile." },
+    { key: "departments", label: "Departments", n: departments.length, kind: null, help: "Where workers and ministers serve. Place a person from their profile (Serving department)." },
+  ];
+  const tab = TABS.find((t) => t.key === sp.tab) ?? TABS[0];
+
   return (
     <>
-      <PageHeader title="Church structure" subtitle="Virtual cells of 5 for newcomers, home cells for members, homogeneous groups and fellowships, with how many first-timer follow-ups each has closed.">
-        <AddGroupModal leaders={leaders} />
+      <PageHeader title="Church structure" subtitle="Your virtual cells, home cells, groups, fellowships and departments.">
+        {tab.kind && <AddGroupModal key={tab.kind} leaders={leaders} kind={tab.kind} />}
       </PageHeader>
 
-      {sections.map((s, i) => (
-        <section key={s.title} className={i === 0 ? "" : "mt-8"}>
-          <h2 className="mb-3 text-sm font-semibold text-ink">{s.title}</h2>
-          <Card className="!p-0"><GroupTable rows={s.rows} empty={s.empty} leaders={leaders} canDelete={isAdmin} /></Card>
-        </section>
-      ))}
+      <StructureTabs tabs={TABS.map(({ key, label, n }) => ({ key, label, n }))} tab={tab.key} help={tab.help} />
 
-      <section className="mt-8">
-        <h2 className="mb-1 text-sm font-semibold text-ink">Departments</h2>
-        <p className="mb-3 text-xs text-ink-3">Where workers and ministers serve. Place a person from their profile (Serving department).</p>
-        <Card className="!p-0"><DepartmentsPanel rows={departments} canDelete={isAdmin} /></Card>
-      </section>
+      {tab.key === "departments"
+        ? <Card className="!p-0"><DepartmentsPanel rows={departments} canDelete={isAdmin} /></Card>
+        : <Card className="!p-0"><GroupTable rows={sections[tab.key as keyof typeof sections].rows} empty={sections[tab.key as keyof typeof sections].empty} leaders={leaders} canDelete={isAdmin} /></Card>}
     </>
   );
 }
