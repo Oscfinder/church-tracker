@@ -10,6 +10,17 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-27: Users page in tabs, and the Logins table fits
+- **What changed:**
+  - **Tabs:** "Logins" (default) and "Email log", each with a count badge, kept in the address (`?tab=emails`). On a phone the tabs scroll sideways.
+  - **Email log tab:** the same columns (When, To, Subject, Type, Status, Note) in a paged table, plus filters: Type, Status (Sent, Failed, Skipped, Not sent preview) and a search for the recipient's name or email, all kept in the address, with "Clear filters". Failed is a red chip and Skipped an amber chip, with the reason or error in Note. It now loads the 500 most recent emails (was 20); a line says so if the cap is hit.
+  - **Logins table:** no horizontal scroll at laptop width. Name and Email wrap (the table no longer sits in a scrolling box); Last login is shorter ("27 Dec, 14:05", the year only if not this year); the row actions are small icon buttons with tooltips (Change role, Reset password, Deactivate/Reactivate, Delete login). Change role moved from an inline dropdown to a small dialog that still asks first. On a phone each row is a card, with the action buttons labelled.
+  - Admin settings link, the red Delete rules (Admin only, never your own login, last Admin protected on the server) and the page access are unchanged. No data changes, no SQL.
+- **Files:** `app/users/page.tsx`, `components/users-admin.tsx`, `components/delete-button.tsx` (icon-only option), `components/structure-tabs.tsx` (now takes a base path), `components/email-log-filters.tsx` (new).
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run (laptop width fit, icon tooltips, phone cards, the role dialog, filters, the email chips); no real role change, reset, deactivate or delete.
+- **Judgement calls:** the Users page is open to Admin, Pastor and Minister today, so the Email log is too, not Admin-only; I left that as it is (say if you want the Email log limited to the Admin). The S/N column is hidden on a phone.
+
 ## 2026-12-27: Follow-ups redesigned, one row per person
 - **What changed:**
   - **One row per person** with three columns: Person | Pastoral Care | Virtual cell. The Person cell has the name, stage, phone, the Integrated badge and the Place button. Each follow-up cell shows who is responsible (or "Not assigned" with an Assign button), the status chip, a small red "Overdue" tag, the last contact (or "Not contacted yet, waiting Nd"), and its own Log contact and Close. "Pastoral Care: [status]" is gone from the cell column. Each follow-up keeps its own status, overdue flag, Log contact and Close.

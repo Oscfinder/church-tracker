@@ -11,8 +11,8 @@ import { Spinner } from "@/components/spinner";
  * Admin only (the page decides whether to show it; the server refuses anyone else). Opens a dialog with exactly what will be removed, with the counts,
  * and asks the Admin to type the person's name (or DELETE for several people) before it deletes. No undo.
  */
-export function DeleteButton({ kind, ids, label = "Delete", compact = false, afterDelete = "refresh", className = "", onDone }: {
-  kind: DeleteKind; ids: string[]; label?: string; compact?: boolean; afterDelete?: "refresh" | string; className?: string; onDone?: () => void;
+export function DeleteButton({ kind, ids, label = "Delete", compact = false, iconOnly = false, afterDelete = "refresh", className = "", onDone }: {
+  kind: DeleteKind; ids: string[]; label?: string; compact?: boolean; iconOnly?: boolean; afterDelete?: "refresh" | string; className?: string; onDone?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -46,9 +46,9 @@ export function DeleteButton({ kind, ids, label = "Delete", compact = false, aft
 
   return (
     <>
-      <button type="button" onClick={open} disabled={loading || ids.length === 0} title={error && !preview ? error : undefined}
-        className={`${compact ? "text-xs font-medium text-red-700 hover:underline disabled:opacity-60" : `${btnGhost} text-red-700`} ${className}`}>
-        {loading ? <Spinner size={12} /> : <><Trash2 size={compact ? 12 : 14} aria-hidden className="mr-1 inline align-[-2px]" />{label}</>}
+      <button type="button" onClick={open} disabled={loading || ids.length === 0} title={error && !preview ? error : iconOnly ? label : undefined} aria-label={iconOnly ? label : undefined}
+        className={`${iconOnly ? "inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 md:size-8 md:justify-center md:p-0" : compact ? "text-xs font-medium text-red-700 hover:underline disabled:opacity-60" : `${btnGhost} text-red-700`} ${className}`}>
+        {loading ? <Spinner size={12} /> : iconOnly ? <><Trash2 size={14} aria-hidden /><span className="md:hidden">{label}</span></> : <><Trash2 size={compact ? 12 : 14} aria-hidden className="mr-1 inline align-[-2px]" />{label}</>}
       </button>
       <dialog ref={dialog} onClose={() => { setPreview(null); setTyped(""); setError(""); }}
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40">

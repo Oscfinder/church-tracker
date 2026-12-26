@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { KeyRound, Plus, UserCheck, UserX, X } from "lucide-react";
+import { KeyRound, Plus, UserCheck, UserCog, UserX, X } from "lucide-react";
 import { changeUserRole, createLogin, resetPassword, setUserActive } from "@/lib/user-actions";
 import { MIN_PASSWORD } from "@/lib/auth-types";
 import { MARITAL } from "@/lib/person-info";
@@ -17,6 +17,10 @@ const ROLE_OPTIONS = [
   { v: "pastoral_team", l: "Pastoral Care member", hint: "Follow-up only: sees just the first timers assigned to them. Only an admin or pastor can create or change this login" },
   { v: "leader", l: "Virtual cell leader", hint: "Sees the people and follow-ups of the virtual cells they lead (and any homogeneous group or fellowship). Home cells are not active yet" },
 ];
+
+// Row actions are small icon buttons with a tooltip on a laptop, and labelled buttons when the row is a card on a phone.
+const ICON_BTN = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-background disabled:opacity-50 md:size-8 md:justify-center md:p-0";
+const Lbl = ({ children }: { children: string }) => <span className="md:hidden">{children}</span>;
 
 export type PersonChoice = { id: string; label: string };
 
@@ -133,7 +137,7 @@ export function ResetPasswordModal({ userId, name }: { userId: string; name: str
   const close = () => dialog.current?.close();
   return (
     <>
-      <button type="button" className={`${btnGhost} !px-2.5 !py-1 text-xs`} onClick={() => dialog.current?.showModal()} aria-label={`Reset password for ${name}`}><KeyRound size={12} aria-hidden /> Reset password</button>
+      <button type="button" className={ICON_BTN} onClick={() => dialog.current?.showModal()} aria-label={`Reset password for ${name}`} title="Reset password"><KeyRound size={14} aria-hidden /><Lbl>Reset password</Lbl></button>
       <dialog ref={dialog} onClose={() => setRound((n) => n + 1)} onClick={(e) => { if (e.target === dialog.current) close(); }} className={MODAL}>
         <ResetForm key={round} userId={userId} name={name} onDone={close} />
       </dialog>
@@ -141,19 +145,34 @@ export function ResetPasswordModal({ userId, name }: { userId: string; name: str
   );
 }
 
-/** Change someone else's role (asks first). Not shown for your own row: you cannot change your own role. */
+/** Change someone else's role (a small dialog, and it asks first). Not shown for your own row: you cannot change your own role. */
 export function RoleChanger({ userId, name, role, allowed }: { userId: string; name: string; role: string; allowed: string[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState(role);
   const label = (v: string) => ROLE_OPTIONS.find((r) => r.v === v)?.l ?? v;
+  const close = () => dialog.current?.close();
   return (
-    <form action={changeUserRole} className="flex items-center gap-1"
-      onSubmit={(e) => { if (choice === role || !window.confirm(`Change ${name} from ${label(role)} to ${label(choice)}? It applies the next time they open a page.`)) e.preventDefault(); }}>
-      <input type="hidden" name="user_id" value={userId} />
-      <select name="role" value={choice} onChange={(e) => setChoice(e.target.value)} aria-label={`Role for ${name}`} className={`${field} !w-auto !py-1 text-xs`}>
-        {ROLE_OPTIONS.filter((r) => allowed.includes(r.v) || r.v === role).map((r) => <option key={r.v} value={r.v} disabled={!allowed.includes(r.v)}>{r.l}</option>)}
-      </select>
-      <SubmitButton disabled={choice === role} className={`${btnGhost} !px-2.5 !py-1 text-xs`}>Change role</SubmitButton>
-    </form>
+    <>
+      <button type="button" className={ICON_BTN} onClick={() => dialog.current?.showModal()} aria-label={`Change role for ${name}`} title="Change role"><UserCog size={14} aria-hidden /><Lbl>Change role</Lbl></button>
+      <dialog ref={dialog} onClose={() => setChoice(role)} onClick={(e) => { if (e.target === dialog.current) close(); }} className={MODAL}>
+        <form action={changeUserRole} className="space-y-3 p-5 text-left"
+          onSubmit={(e) => { if (choice === role || !window.confirm(`Change ${name} from ${label(role)} to ${label(choice)}? It applies the next time they open a page.`)) e.preventDefault(); else close(); }}>
+          <input type="hidden" name="user_id" value={userId} />
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-ink">Change role for {name}</h2>
+            <button type="button" onClick={close} aria-label="Close" className="rounded p-1 text-ink-3 hover:bg-background"><X size={16} /></button>
+          </div>
+          <select name="role" value={choice} onChange={(e) => setChoice(e.target.value)} aria-label={`Role for ${name}`} className={field}>
+            {ROLE_OPTIONS.filter((r) => allowed.includes(r.v) || r.v === role).map((r) => <option key={r.v} value={r.v} disabled={!allowed.includes(r.v)}>{r.l}</option>)}
+          </select>
+          <p className="text-xs text-ink-3">{ROLE_OPTIONS.find((r) => r.v === choice)?.hint}</p>
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" className={btnGhost} onClick={close}>Cancel</button>
+            <SubmitButton disabled={choice === role} className={btn}>Change role</SubmitButton>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }
 
@@ -165,8 +184,8 @@ export function ActiveToggle({ userId, name, active, isSelf }: { userId: string;
       onSubmit={(e) => { if (active && !window.confirm(`Deactivate ${name}? They will not be able to log in until you reactivate them.`)) e.preventDefault(); }}>
       <input type="hidden" name="user_id" value={userId} />
       <input type="hidden" name="active" value={active ? "0" : "1"} />
-      <SubmitButton className={`${btnGhost} !px-2.5 !py-1 text-xs ${active ? "text-red-700" : "text-green-800"}`}>
-        {active ? <><UserX size={12} aria-hidden /> Deactivate</> : <><UserCheck size={12} aria-hidden /> Reactivate</>}
+      <SubmitButton pendingLabel="" title={active ? "Deactivate" : "Reactivate"} aria-label={`${active ? "Deactivate" : "Reactivate"} ${name}`} className={`${ICON_BTN} ${active ? "text-red-700" : "text-green-800"}`}>
+        {active ? <><UserX size={14} aria-hidden /><Lbl>Deactivate</Lbl></> : <><UserCheck size={14} aria-hidden /><Lbl>Reactivate</Lbl></>}
       </SubmitButton>
     </form>
   );
