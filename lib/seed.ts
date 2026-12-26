@@ -117,7 +117,7 @@ export function buildSeed(today: string): Snapshot {
       cell_id: null,
       group_id: null,
       home_cell_id: null,
-      fellowship_id: null, pastoral_care_id: null, virtual_cell_assigned_at: null,
+      fellowship_id: null, pastoral_care_id: null, virtual_cell_assigned_at: null, pastoral_care_assigned_at: null,
       integrated_at: null, integrated_via: null, integrated_into: null, integrated_by_name: null,
       group_chat_added_at: null, group_chat_added_by_name: null,
       first_visit_date: firstDate,

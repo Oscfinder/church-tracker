@@ -84,6 +84,13 @@ export async function requireFullAccess(): Promise<AuthUser> {
   return user;
 }
 
+/** Admin only: Admin settings (Possible duplicates, the reset tool, the audit log) and every delete button. Anyone else is sent home. */
+export async function requireAdmin(): Promise<AuthUser> {
+  const user = await requireUser();
+  if (user.role !== "admin") redirect(homeFor(user.role));
+  return user;
+}
+
 /** Full access, or the Pastoral Care Coordinator: First timers, Unassigned, and assigning a Pastoral Care member or a virtual cell. */
 export async function requireAssigner(): Promise<AuthUser> {
   const user = await requireUser();

@@ -35,7 +35,7 @@ export async function emailNotices(batch: string | undefined): Promise<Notice[]>
     } else if (r.status === "failed") {
       out.push({ tone: "warn", text: `Saved, but the email failed (${r.to_email}${who}). ${r.error ?? ""}`.trim() });
     } else if (r.reason === "no_email") {
-      out.push({ tone: "warn", text: `Leader has no email: ${r.recipient_name ?? "the leader"}${g ? ` (${g})` : ""}. Add their email on their profile.` });
+      out.push({ tone: "muted", text: `${r.recipient_name ?? "The recipient"} has no email address, so no email was sent${g ? ` (${g})` : ""}. Add it on their profile.` });
     } else if (r.reason === "no_leader") {
       out.push({ tone: "warn", text: `${g ?? "This group"} has no leader set, so no leader was emailed.` });
     } else if (r.reason === "unchanged") {

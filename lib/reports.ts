@@ -117,7 +117,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
   };
 
   const presentOn = new Map<string, number>();
-  for (const dates of m.visitsBy.values()) for (const d of dates) presentOn.set(d, (presentOn.get(d) ?? 0) + 1);
+  for (const dates of m.countedVisitsBy.values()) for (const d of dates) presentOn.set(d, (presentOn.get(d) ?? 0) + 1);
 
   // Overdue on date X: the shared rule (needs a first contact for more than 3 days, or in progress with no new contact for 14+ days).
   const overdueAt = (f: FollowUpView, X: string) => isOverdueAt(f, X);
@@ -125,10 +125,10 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
   const firstContactDays = (f: FollowUpView) => {
     if (!f.logs.length) return null;
     const first = f.logs.map((l) => l.created_at.slice(0, 10)).sort()[0];
-    return Math.max(0, diffDays(first, f.created_at.slice(0, 10)));
+    return Math.max(0, diffDays(first, (f.clockStart ?? f.created_at).slice(0, 10)));
   };
 
-  const cohortOf = (p: Period) => m.people.filter((x) => isNewcomer(x.id) && inP(x.first_visit_date, p));
+  const cohortOf = (p: Period) => m.congregation.filter((x) => isNewcomer(x.id) && inP(x.first_visit_date, p));
 
   const fuStats = (fus: FollowUpView[], p: Period) => {
     const started = fus.filter((f) => inP(f.created_at, p));
@@ -151,8 +151,8 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
 
     // Role changes dated in the period vs. the people who held the earlier role the day before it started.
     const dayBefore = addDays(p.start, -1);
-    const membersAtStart = new Set(m.people.filter((x) => x.memberSince && x.memberSince <= dayBefore && ["attendee", "member"].includes(roleAt(x.id, nowRole(x), dayBefore) ?? "")).map((x) => x.id));
-    const workersAtStart = new Set(m.people.filter((x) => roleAt(x.id, nowRole(x), dayBefore) === "worker").map((x) => x.id));
+    const membersAtStart = new Set(m.congregation.filter((x) => x.memberSince && x.memberSince <= dayBefore && ["attendee", "member"].includes(roleAt(x.id, nowRole(x), dayBefore) ?? "")).map((x) => x.id));
+    const workersAtStart = new Set(m.congregation.filter((x) => roleAt(x.id, nowRole(x), dayBefore) === "worker").map((x) => x.id));
     const changes = (to: HistoryRole) => [...new Set([...m.roleHistoryBy.values()].flat().filter((h) => h.to_role === to && inP(h.changed_at, p)).map((h) => h.person_id))];
     const toWorker = changes("worker");
     const toMinister = changes("minister");
@@ -160,7 +160,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
     const ministerFrom = toMinister.filter((id) => workersAtStart.has(id)).length;
 
     const fu = fuStats(m.followUps, p);
-    const integratedPeople = m.people.filter((x) => inP(x.integrated_at, p)).length;
+    const integratedPeople = m.congregation.filter((x) => inP(x.integrated_at, p)).length;
     return {
       integratedPeople,
       newFirstTimers: cohort.length, services: services.length, avgAttendance: r1(mean(counts)),
@@ -176,7 +176,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
 
   // ---- growth ----
   const attendedOn = new Map<string, number>(); // new first timers who checked in on that service date
-  for (const x of m.people) if (isNewcomer(x.id) && (m.visitsBy.get(x.id) ?? []).includes(x.first_visit_date)) attendedOn.set(x.first_visit_date, (attendedOn.get(x.first_visit_date) ?? 0) + 1);
+  for (const x of m.congregation) if (isNewcomer(x.id) && (m.visitsBy.get(x.id) ?? []).includes(x.first_visit_date)) attendedOn.set(x.first_visit_date, (attendedOn.get(x.first_visit_date) ?? 0) + 1);
   const trend = m.services.filter((s) => inP(s.service_date, period)).map((s) => {
     const total = presentOn.get(s.service_date) ?? 0;
     const fresh = attendedOn.get(s.service_date) ?? 0;
@@ -222,7 +222,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
 
   // Members (any member-level role) who have not attended for 4 weeks as of date X. A brand new member with no
   // attendance only counts once they have been a member for 4 weeks.
-  const lapsedAt = (X: string) => m.people.filter((x) => x.memberSince && x.memberSince <= X).filter((x) => {
+  const lapsedAt = (X: string) => m.congregation.filter((x) => x.memberSince && x.memberSince <= X).filter((x) => {
     const last = lastOnOrBefore(x.id, X);
     return last ? diffDays(X, last) >= LAPSE_DAYS : diffDays(X, x.memberSince!) >= LAPSE_DAYS;
   });
@@ -264,7 +264,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
     .sort((a, b) => b.daysAbsent - a.daysAbsent);
 
   // ---- people breakdown: everyone on record today (not affected by the period) ----
-  const everyone = m.people;
+  const everyone = m.congregation;
   const countWhere = (fn: (x: (typeof everyone)[number]) => boolean) => everyone.filter(fn).length;
   const share = (n: number) => pct(n, everyone.length);
   const gender = [{ label: "Male", count: countWhere((x) => x.gender === "male") }, { label: "Female", count: countWhere((x) => x.gender === "female") }];
@@ -333,7 +333,7 @@ export function buildReport(m: Model, rangeParam: string | undefined, from?: str
     .map((x) => ({ id: x.id, name: x.full_name, phone: x.phone, stageLabel: STAGE_LABEL[x.stage], memberSince: x.memberSince }));
 
   // Closed, not integrated: every follow-up is closed and the person has not joined a serving department, a home cell or a fellowship (today).
-  const closedNotIntegrated = m.people.filter((x) => x.closedNotIntegrated).map((x) => {
+  const closedNotIntegrated = m.congregation.filter((x) => x.closedNotIntegrated).map((x) => {
     const fus = m.followUpsByPerson.get(x.id) ?? [];
     return { id: x.id, name: x.full_name, phone: x.phone, stageLabel: STAGE_LABEL[x.stage], pastoral: x.pastoralCare?.name ?? null, cell: x.cell?.name ?? null, lastClosed: fus.map((f) => f.closedAt).filter((d): d is string => !!d).sort().pop() ?? null };
   }).sort((a, b) => (b.lastClosed ?? "").localeCompare(a.lastClosed ?? ""));

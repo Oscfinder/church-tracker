@@ -14,6 +14,7 @@ import { UndoIntegratedButton } from "@/components/integration-actions";
 import { FollowUpActions } from "@/components/follow-up-actions";
 import { RoleForm } from "@/components/role-form";
 import { EditPersonModal } from "@/components/edit-person-modal";
+import { DeleteButton } from "@/components/delete-button";
 import { EmailNotices } from "@/components/email-notices";
 import { AGE_GROUP_LABEL, DECISION_LABEL, HOW_HEARD_LABEL, birthdayText, editablePerson } from "@/lib/person-info";
 import { Card, ClosedNotIntegratedBadge, IntegratedBadge, StageBadge, StatusPill, btnGhost, field } from "@/components/ui";
@@ -22,7 +23,8 @@ import { SubmitButton } from "@/components/spinner";
 export default async function Profile({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string }> }) {
   const { id } = await params;
   const { notice } = await searchParams;
-  await requireUser();
+  const me = await requireUser();
+  const isAdmin = me.role === "admin"; // only the Admin sees Delete (the server checks again)
   const scope = await getScope(); // full access, or the people in the groups this leader leads
   const m = await loadModel();
   const p = m.personById.get(id);
@@ -61,6 +63,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight">{p.full_name}</h1>
             {full && <EditPersonModal person={editablePerson(p)} />}
+            {isAdmin && <DeleteButton kind="person" ids={[p.id]} label="Delete person" afterDelete="/people" />}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-ink-2">
             <StageBadge stage={p.stage} />

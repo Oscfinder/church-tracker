@@ -12,6 +12,7 @@ import { getDb } from "./db";
 import { getAdminDb } from "./supabase-server";
 import { todayISO } from "./dates";
 import { makeFullName, tidyName, toMarital } from "./person-info";
+import { findMatches, normName, type DupPerson } from "./duplicates";
 
 // The Users screen. Every action here is for admin, pastor and minister only, checked on the server. On top of that, only an admin can touch an admin
 // login, and only an admin or pastor can create or change a Pastoral Care Coordinator or Pastoral Care member login (canManageLogin).
@@ -35,6 +36,7 @@ export async function createLogin(_prev: FormState, fd: FormData): Promise<FormS
   const data = getDb();
   let personId = choice;
   let createdPerson = false;
+  let linkedExisting = false;
   let name = "";
 
   try {
@@ -42,6 +44,21 @@ export async function createLogin(_prev: FormState, fd: FormData): Promise<FormS
       const surname = tidyName(str(fd, "new_surname")), firstName = tidyName(str(fd, "new_first_name"));
       if (!surname || !firstName) return { error: "Enter the new person's surname and first name." };
       name = makeFullName(firstName, surname);
+      // Never a second record for someone already on record: a matching phone number or email links this login to that person instead.
+      const everyone = ((await data.from("people").select("*")).data ?? []) as DupPerson[];
+      const match = findMatches(everyone, { phone: str(fd, "new_phone"), email })[0];
+      if (match) {
+        const taken = (await admin.from("app_users").select("*").eq("person_id", match.id).maybeSingle()).data as AppUser | null;
+        if (taken) return { error: `${match.full_name} (same phone number or email) already has a login.` };
+        personId = match.id;
+        name = match.full_name;
+        linkedExisting = true;
+      } else if (everyone.some((p) => normName(p.full_name) === normName(name))) {
+        return { error: `A person named ${name} is already on record. Choose them from the list instead of creating a second record.` };
+      }
+    }
+    if (choice === "__new" && !linkedExisting) {
+      const surname = tidyName(str(fd, "new_surname")), firstName = tidyName(str(fd, "new_first_name"));
       const person = (await data.from("people").insert({
         full_name: name,
         surname,
@@ -57,7 +74,8 @@ export async function createLogin(_prev: FormState, fd: FormData): Promise<FormS
       personId = person.id;
       createdPerson = true;
       await data.from("role_history").insert({ person_id: personId, from_role: null, to_role: "member", changed_at: new Date().toISOString() });
-    } else {
+    }
+    if (choice !== "__new") {
       const person = (await data.from("people").select("*").eq("id", choice).maybeSingle()).data as { full_name: string } | null;
       if (!person) return { error: "That person was not found." };
       name = person.full_name;
@@ -93,7 +111,7 @@ export async function createLogin(_prev: FormState, fd: FormData): Promise<FormS
   }
 
   revalidatePath("/users");
-  return { ok: `Login created for ${name}. Give them the email and the temporary password; they can change it from the sidebar.` };
+  return { ok: `Login created for ${name}${linkedExisting ? " (linked to the person already on record)" : ""}. Give them the email and the temporary password; they can change it from the sidebar.` };
 }
 
 export async function resetPassword(_prev: FormState, fd: FormData): Promise<FormState> {

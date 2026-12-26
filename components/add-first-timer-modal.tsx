@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef } from "react";
-import { UserPlus, X } from "lucide-react";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, UserPlus, X } from "lucide-react";
 import { registerFirstTimer } from "@/lib/actions";
 import { MARITAL } from "@/lib/person-info";
 import { btn, btnGhost, field } from "@/components/ui";
@@ -14,6 +15,7 @@ export type ServiceOption = { id: string; label: string };
 export function AddFirstTimerModal({ services, defaultServiceId, returnTo = "first-timers" }: { services: ServiceOption[]; defaultServiceId: string; returnTo?: "first-timers" | "people" | "checkin" }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const [dups, setDups] = useState<{ id: string; name: string; phone: string | null; email: string | null }[]>([]);
 
   const close = () => dialog.current?.close();
 
@@ -25,11 +27,18 @@ export function AddFirstTimerModal({ services, defaultServiceId, returnTo = "fir
 
       <dialog
         ref={dialog}
-        onClose={() => form.current?.reset()}
+        onClose={() => { form.current?.reset(); setDups([]); }}
         onClick={(e) => { if (e.target === dialog.current) close(); }}
         className="m-auto max-h-[92vh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
-        <form ref={form} action={async (fd) => { try { await registerFirstTimer(fd); } finally { close(); } }} className="space-y-3 p-5">
+        <form ref={form} action={async (fd) => {
+          // The server answers with a warning (and saves nothing) when this phone number or email is already on record.
+          let keepOpen = false;
+          try {
+            const r = await registerFirstTimer(fd);
+            if (r?.duplicates) { setDups(r.duplicates); keepOpen = true; }
+          } finally { if (!keepOpen) close(); }
+        }} className="space-y-3 p-5">
           <input type="hidden" name="return_to" value={returnTo} />
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-ink">Register a first timer</h2>
@@ -59,9 +68,20 @@ export function AddFirstTimerModal({ services, defaultServiceId, returnTo = "fir
           )}
           <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="sms_sent" /> Welcome SMS already sent</label>
 
+          {dups.length > 0 && (
+            <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+              <p className="flex items-center gap-1.5 font-medium"><AlertTriangle size={14} aria-hidden /> This phone number or email is already on record.</p>
+              <ul className="mt-1 space-y-0.5">
+                {dups.map((d) => <li key={d.id}><Link href={`/people/${d.id}`} className="font-medium underline">{d.name}</Link>{d.phone ? ` · ${d.phone}` : ""}{d.email ? ` · ${d.email}` : ""} <span className="text-xs">(open the existing person)</span></li>)}
+              </ul>
+              <p className="mt-1 text-xs">If this is a different person, press Register anyway.</p>
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>
-            <SubmitButton className={btn} pendingLabel="Registering…">Register</SubmitButton>
+            {dups.length > 0
+              ? <SubmitButton name="allow_duplicate" value="1" className={btn} pendingLabel="Registering…">Register anyway</SubmitButton>
+              : <SubmitButton className={btn} pendingLabel="Registering…">Register</SubmitButton>}
           </div>
           <p className="text-xs text-ink-3">Two follow-ups are created, Pastoral Care and Virtual cell. Nobody is assigned automatically: choose the Pastoral Care member and the virtual cell afterwards, from Unassigned.</p>
         </form>

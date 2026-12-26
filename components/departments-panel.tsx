@@ -4,11 +4,12 @@ import { Plus } from "lucide-react";
 import { createDepartment, deleteDepartment, renameDepartment } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
 import { SubmitButton } from "@/components/spinner";
+import { DeleteButton } from "@/components/delete-button";
 
 export type DepartmentRow = { id: string; name: string; serving: number; interested: number };
 
 /** The list of departments for the Church structure page: add, rename, remove (only when nobody is in it or wants it). */
-export function DepartmentsPanel({ rows }: { rows: DepartmentRow[] }) {
+export function DepartmentsPanel({ rows, canDelete = false }: { rows: DepartmentRow[]; canDelete?: boolean }) {
   return (
     <div>
       <form action={createDepartment} className="flex flex-wrap items-end gap-2 p-4">
@@ -36,6 +37,7 @@ export function DepartmentsPanel({ rows }: { rows: DepartmentRow[] }) {
                   <input type="hidden" name="department_id" value={d.id} />
                   <SubmitButton disabled={inUse} pendingLabel="Removing…" title={inUse ? "People are in this department or want to join it" : undefined} className={`${btnGhost} !px-3 !py-1.5 text-xs`}>Remove</SubmitButton>
                 </form>
+                {canDelete && <DeleteButton kind="department" ids={[d.id]} label="Delete (Admin)" compact />}
               </li>
             );
           })}

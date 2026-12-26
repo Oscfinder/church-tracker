@@ -6,8 +6,9 @@ import { getDb, loadModel } from "./db";
 import { authorizeAttendance, authorizeFollowUp, authorizePlacement, getScope, isFullAccess, requireAssigner, requireFullAccess, requireUser, type AuthUser } from "./auth";
 import { cleanEmail } from "./email-core";
 import { newBatch } from "./email";
-import { noteInvalidEmail, notifyAssignment, notifyRegistration } from "./notify";
+import { noteInvalidEmail, notifyAssignment, notifyCellJoined, notifyPastoralAssigned, notifyRegistration, type CellAssignment, type PastoralAssignment, type Tally } from "./notify";
 import { CELL_FOLLOW_UP_MONTHS, CELL_SIZE } from "./compute";
+import { findMatches, normName, normPhone, type DupPerson } from "./duplicates";
 import { isLockedForLeaders, loadActiveSubmissions } from "./attendance-lock";
 import { addMonths, todayISO } from "./dates";
 import { birthdayColumns, makeFullName, readBirthday, readFirstTimerDetails, tidyName, toMarital } from "./person-info";
@@ -49,7 +50,17 @@ async function isPastoralPerson(db: Db, personId: string): Promise<boolean> {
   return rows.some((r) => r.role === "pastoral_team" || r.role === "pastoral_coordinator");
 }
 
-export async function registerFirstTimer(fd: FormData) {
+/** What the registration form shows when the phone number or email is already on record. */
+export type DuplicateWarning = { duplicates: { id: string; name: string; phone: string | null; email: string | null }[] };
+
+/** The same name and phone saved in the last minute: a double click or a re-sent form. Returns that person so the caller can go there instead of adding another. */
+async function justAdded(db: Db, fullName: string, phone: string | null): Promise<string | null> {
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const rows = check(await db.from("people").select("*").gte("created_at", since)) as (DupPerson & { created_at: string })[];
+  return rows.find((r) => normName(r.full_name) === normName(fullName) && normPhone(r.phone) === normPhone(phone))?.id ?? null;
+}
+
+export async function registerFirstTimer(fd: FormData): Promise<DuplicateWarning | void> {
   const user = await requireAssigner(); // full access, or the Pastoral Care Coordinator
   const db = getDb();
   const surname = tidyName(str(fd, "surname")), firstName = tidyName(str(fd, "first_name"));
@@ -58,6 +69,21 @@ export async function registerFirstTimer(fd: FormData) {
   const batch = newBatch(); // ties this save to its email notices
   const email = cleanEmail(str(fd, "email"));
   const serviceId = str(fd, "service_id");
+  const back = (id: string, notice?: string) => {
+    const n = notice ? `&notice=${notice}` : "";
+    if (str(fd, "return_to") === "first-timers") redirect(`/first-timers?added=${id}${n}`);
+    if (str(fd, "return_to") === "people") redirect(`/people?added=${id}${n}`);
+    redirect(`/checkin?${serviceId ? `service=${serviceId}&` : ""}added=${id}${n}`);
+  };
+  // Not twice by accident: a double click or a re-sent form must not add the same person again.
+  const again = await justAdded(db, name, str(fd, "phone") || null);
+  if (again) back(again);
+  // The same phone number or email is already on record: say so and let the person choose (open the existing one, or register anyway).
+  if (fd.get("allow_duplicate") !== "1") {
+    const all = check(await db.from("people").select("*")) as DupPerson[];
+    const hits = findMatches(all, { phone: str(fd, "phone"), email: email.email });
+    if (hits.length) return { duplicates: hits.slice(0, 5).map((h) => ({ id: h.id, name: h.full_name, phone: h.phone, email: h.email })) };
+  }
   const svc = serviceId ? check(await db.from("services").select("*").eq("id", serviceId).maybeSingle()) as { service_date: string } | null : null;
   const details = readFirstTimerDetails(fd); // branch, age group, occupation, how they heard, born again, decisions (information only)
   const birthday = readBirthday(fd, todayISO());
@@ -102,9 +128,7 @@ export async function registerFirstTimer(fd: FormData) {
     console.error("Email notifications failed:", e instanceof Error ? e.message : e);
   }
   refresh();
-  if (str(fd, "return_to") === "first-timers") redirect(`/first-timers?added=${person.id}&notice=${batch}`);
-  if (str(fd, "return_to") === "people") redirect(`/people?added=${person.id}&notice=${batch}`);
-  redirect(`/checkin?${serviceId ? `service=${serviceId}&` : ""}added=${person.id}&notice=${batch}`);
+  back(person.id, batch);
 }
 
 /** Add an existing member directly: role "member", no first-timer follow-ups. Joining a home cell makes them Integrated. */
@@ -119,6 +143,8 @@ export async function addMember(fd: FormData) {
   const batch = newBatch();
   const email = cleanEmail(str(fd, "email"));
   const groupId = str(fd, "group_id") || null;
+  const sameAgain = await justAdded(db, name, str(fd, "phone") || null); // a double click must not add them twice
+  if (sameAgain) redirect(`/people?added=${sameAgain}`);
   const fellowshipId = await validFellowship(db, str(fd, "fellowship_id"));
   const person = check(await db.from("people").insert({
     full_name: name,
@@ -435,7 +461,30 @@ export async function assignCell(fd: FormData) {
   if (!(await mayAssign(personId))) return;
   const before = await personBefore(db, personId, "cell_id"); // read first (the demo store returns live rows)
   if (!(await setCell(db, personId, cellId))) return;
-  await assignedTo(db, personId, before, cellId);
+  // The cell's leader is emailed only when the person is NEW to this cell: saving the same cell again emails nobody. The save is already done.
+  let notice: string | null = null;
+  if (cellId && before && cellId !== before.value) {
+    const batch = newBatch();
+    try {
+      await notifyCellJoined(batch, db, [await cellItem(db, personId, cellId)]);
+      notice = batch;
+    } catch (e) {
+      console.error("Email notifications failed:", e instanceof Error ? e.message : e);
+    }
+  }
+  refresh();
+  if (notice) redirect(`/people/${personId}?notice=${notice}`);
+}
+
+type PersonFull = { id: string; full_name: string; phone: string | null; email: string | null; first_visit_date: string; pastoral_care_id: string | null; cell_id: string | null };
+async function readPerson(db: Db, id: string): Promise<PersonFull | null> {
+  return check(await db.from("people").select("*").eq("id", id).maybeSingle()) as PersonFull | null;
+}
+/** What the cell leader's email needs about someone who just joined: their details and who their Pastoral Care person is (now). */
+async function cellItem(db: Db, personId: string, cellId: string): Promise<CellAssignment> {
+  const p = (await readPerson(db, personId))!;
+  const pc = p.pastoral_care_id ? await readPerson(db, p.pastoral_care_id) : null;
+  return { person: p, cellId, pastoralName: pc?.full_name ?? null };
 }
 
 /** The Coordinator may only touch people she can see (newcomers, and her own); full access may touch anyone. */
@@ -455,8 +504,22 @@ export async function assignPastoralCare(fd: FormData) {
   const pcId = str(fd, "pastoral_care_id") || null;
   if (!(await mayAssign(personId))) return;
   if (pcId && !(await isPastoralPerson(db, pcId))) return;
-  check(await db.from("people").update({ pastoral_care_id: pcId }).eq("id", personId));
+  const before = (await readPerson(db, personId))?.pastoral_care_id ?? null; // read first
+  if (before === pcId) { refresh(); return; } // saved unchanged: nothing changes and nobody is emailed
+  // The Pastoral Care clock (3 days to the first contact) starts now, for the new person.
+  check(await db.from("people").update({ pastoral_care_id: pcId, pastoral_care_assigned_at: pcId ? new Date().toISOString() : null }).eq("id", personId));
+  let notice: string | null = null;
+  if (pcId) {
+    const batch = newBatch();
+    try {
+      await notifyPastoralAssigned(batch, db, [{ person: (await readPerson(db, personId))!, recipientId: pcId }]);
+      notice = batch;
+    } catch (e) {
+      console.error("Email notifications failed:", e instanceof Error ? e.message : e);
+    }
+  }
   refresh();
+  if (notice) redirect(`/people/${personId}?notice=${notice}`);
 }
 
 /**
@@ -473,15 +536,39 @@ export async function assignMany(_prev: FormState, fd: FormData): Promise<FormSt
   if (!pcId && !cellId) return { error: "Choose a Pastoral Care member, a virtual cell, or both." };
   if (pcId && !(await isPastoralPerson(db, pcId))) return { error: "That person is not a Pastoral Care member or Coordinator." };
   let pcDone = 0, cellDone = 0, cellFull = 0;
+  const pcItems: PastoralAssignment[] = [], cellItems: CellAssignment[] = [];
   for (const id of ids) {
     if (!(await mayAssign(id))) continue;
-    if (pcId) { check(await db.from("people").update({ pastoral_care_id: pcId }).eq("id", id)); pcDone++; }
+    const before = await readPerson(db, id); // read first: only people who actually CHANGE are emailed
+    if (!before) continue;
+    if (pcId) {
+      if (before.pastoral_care_id !== pcId) check(await db.from("people").update({ pastoral_care_id: pcId, pastoral_care_assigned_at: new Date().toISOString() }).eq("id", id));
+      pcDone++;
+    }
     if (cellId) { if (await setCell(db, id, cellId)) cellDone++; else cellFull++; }
+    const after = await readPerson(db, id);
+    if (!after) continue;
+    if (pcId && before.pastoral_care_id !== pcId) pcItems.push({ person: after, recipientId: pcId });
+    if (cellId && after.cell_id === cellId && before.cell_id !== cellId) cellItems.push({ person: after, cellId, pastoralName: after.pastoral_care_id ? (await readPerson(db, after.pastoral_care_id))?.full_name ?? null : null });
+  }
+  // One summary email per recipient, after everything is saved. Cell leaders are told who the Pastoral Care person is at that moment.
+  const tally: Tally = { sent: 0, preview: 0, skipped: 0, failed: 0 };
+  const batch = newBatch();
+  try {
+    if (pcItems.length) { const t = await notifyPastoralAssigned(batch, db, pcItems); for (const k of Object.keys(tally) as (keyof Tally)[]) tally[k] += t[k]; }
+    if (cellItems.length) {
+      const t = await notifyCellJoined(batch, db, cellItems); for (const k of Object.keys(tally) as (keyof Tally)[]) tally[k] += t[k];
+    }
+  } catch (e) {
+    console.error("Email notifications failed:", e instanceof Error ? e.message : e);
   }
   refresh();
   const parts = [pcId ? `${pcDone} given a Pastoral Care member` : "", cellId ? `${cellDone} put in the virtual cell` : ""].filter(Boolean);
-  if (cellFull) return { error: `${parts.join(", ")}. ${cellFull} could not be put in the virtual cell (it holds ${CELL_SIZE}).` };
-  return { ok: `${parts.join(", ")}.` };
+  const mail = tally.sent ? ` ${tally.sent} ${tally.sent === 1 ? "email" : "emails"} sent.` : "";
+  const skipped = tally.skipped ? ` ${tally.skipped} not emailed (no address or no leader).` : "";
+  const failed = tally.failed ? ` ${tally.failed} ${tally.failed === 1 ? "email" : "emails"} failed (saved anyway).` : "";
+  if (cellFull) return { error: `${parts.join(", ")}. ${cellFull} could not be put in the virtual cell (it holds ${CELL_SIZE}).${mail}${skipped}${failed}` };
+  return { ok: `${parts.join(", ")}.${mail}${skipped}${failed}` };
 }
 
 /**

@@ -10,7 +10,8 @@ import { DepartmentsPanel } from "@/components/departments-panel";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function Groups() {
-  await requireFullAccess(); // login + role check on the server (the proxy is only a first gate)
+  const me = await requireFullAccess(); // login + role check on the server (the proxy is only a first gate)
+  const isAdmin = me.role === "admin"; // only the Admin sees the Delete buttons (the server checks again)
   const m = await loadModel();
 
   // One table row per cell/group: how many people, and how its first-timer follow-ups are going.
@@ -49,14 +50,14 @@ export default async function Groups() {
       {sections.map((s, i) => (
         <section key={s.title} className={i === 0 ? "" : "mt-8"}>
           <h2 className="mb-3 text-sm font-semibold text-ink">{s.title}</h2>
-          <Card className="!p-0"><GroupTable rows={s.rows} empty={s.empty} leaders={leaders} /></Card>
+          <Card className="!p-0"><GroupTable rows={s.rows} empty={s.empty} leaders={leaders} canDelete={isAdmin} /></Card>
         </section>
       ))}
 
       <section className="mt-8">
         <h2 className="mb-1 text-sm font-semibold text-ink">Departments</h2>
         <p className="mb-3 text-xs text-ink-3">Where workers and ministers serve. Place a person from their profile (Serving department).</p>
-        <Card className="!p-0"><DepartmentsPanel rows={departments} /></Card>
+        <Card className="!p-0"><DepartmentsPanel rows={departments} canDelete={isAdmin} /></Card>
       </section>
     </>
   );

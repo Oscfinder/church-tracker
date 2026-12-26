@@ -3,7 +3,7 @@ import { EMAIL_PATTERN } from "./auth-types";
 // The pure part of email notifications: validating an address, building the messages, and talking to Resend.
 // No database and no Next.js here, so it can be tested on its own (see lib/email.ts and lib/notify.ts for the rest).
 
-export type EmailType = "leader_assignment" | "pastoral_care" | "welcome" | "password_reset" | "other";
+export type EmailType = "leader_assignment" | "pastoral_assignment" | "pastoral_care" | "welcome" | "password_reset" | "other";
 export type EmailStatus = "sent" | "failed" | "skipped" | "preview";
 /** Why an email was skipped or only previewed. */
 export type EmailReason = "no_email" | "no_leader" | "unchanged" | "demo" | "no_key" | "invalid_email" | "not_configured" | "duplicate";
@@ -111,4 +111,54 @@ export function welcomeMessage(name: string, appUrl: string): Message {
   const text = `TCN SATELLITE\n\nHi ${first},\n\nWelcome, and thank you for worshipping with us. We are so glad you came!\n\nSomeone from our team will reach out to you soon, and we would love to see you again.\n\nWith love,\nYour church family`;
   const html = wrap(`<p>Hi ${esc(first)},</p><p>Welcome, and thank you for worshipping with us. We are so glad you came!</p><p>Someone from our team will reach out to you soon, and we would love to see you again.</p><p>With love,<br>Your church family</p>`, appUrl);
   return { subject, text, html };
+}
+
+// ---------------------------------------------------------------------------
+// Assignment emails (round 1b). No address is ever included. One summary email per recipient when several people are assigned in one action.
+// ---------------------------------------------------------------------------
+
+export type AssignedPerson = { id: string; name: string; phone: string | null; visitDate: string; pastoralName?: string | null };
+const personUrl = (appUrl: string, id: string) => `${base(appUrl)}/people/${encodeURIComponent(id)}`;
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** To a Pastoral Care member or Coordinator: someone was assigned to them. Name, phone, visit date, "make first contact within 3 days", and a link to the person. */
+export function pastoralAssignedMessage(a: { recipientName: string; people: AssignedPerson[]; appUrl: string }): Message {
+  const first = firstName(a.recipientName);
+  const one = a.people.length === 1;
+  const subject = one ? `${a.people[0].name} has been assigned to you` : `${a.people.length} people have been assigned to you`;
+  const lead = one ? "has been assigned to you for Pastoral Care." : "have been assigned to you for Pastoral Care.";
+  const names = a.people.map((p) => p.name).join(", ");
+  const blockText = a.people.map((p) => `Name: ${p.name}\nPhone: ${p.phone || "Not given"}\nFirst visit: ${fmtLongDate(p.visitDate)}\nOpen: ${personUrl(a.appUrl, p.id)}`).join("\n\n");
+  const text = `TCN SATELLITE\n\nHi ${first},\n\n${one ? a.people[0].name : names} ${lead} Please make first contact within 3 days.\n\n${blockText}\n\nThank you for caring for our people.`;
+  const blockHtml = a.people.map((p) =>
+    `<table style="border-collapse:collapse;margin:12px 0"><tbody>` +
+    [["Name", p.name], ["Phone", p.phone || "Not given"], ["First visit", fmtLongDate(p.visitDate)]].map(([k, v]) => `<tr><td style="padding:2px 16px 2px 0;color:#6f6e69">${esc(k)}</td><td style="padding:2px 0">${esc(v)}</td></tr>`).join("") +
+    `</tbody></table><p style="margin:0 0 12px"><a href="${esc(personUrl(a.appUrl, p.id))}">Open ${esc(p.name)}</a></p>`).join("");
+  const html = wrap(`<p>Hi ${esc(first)},</p><p>${esc(one ? a.people[0].name : names)} ${lead} Please make first contact within 3 days.</p>${blockHtml}<p>Thank you for caring for our people.</p>`, a.appUrl);
+  return { subject, text, html };
+}
+
+/** To a virtual cell leader: someone joined their virtual cell. Name, phone, visit date, the Pastoral Care person (or "not yet assigned"), and a link. */
+export function cellJoinedMessage(a: { leaderName: string; people: (AssignedPerson & { cellName?: string })[]; appUrl: string }): Message {
+  const first = firstName(a.leaderName);
+  const one = a.people.length === 1;
+  const subject = one ? `${a.people[0].name} has joined your virtual cell` : `${a.people.length} ${plural(a.people.length, "person has", "people have")} joined your virtual cell`;
+  const lead = one ? "has joined your virtual cell." : "have joined your virtual cell.";
+  const names = a.people.map((p) => p.name).join(", ");
+  const pc = (p: AssignedPerson) => p.pastoralName || "Not yet assigned";
+  const blockText = a.people.map((p) => `Name: ${p.name}\nPhone: ${p.phone || "Not given"}\nFirst visit: ${fmtLongDate(p.visitDate)}\nPastoral Care: ${pc(p)}\nOpen: ${personUrl(a.appUrl, p.id)}`).join("\n\n");
+  const text = `TCN SATELLITE\n\nHi ${first},\n\n${one ? a.people[0].name : names} ${lead}\n\n${blockText}\n\nThank you for caring for our people.`;
+  const blockHtml = a.people.map((p) =>
+    `<table style="border-collapse:collapse;margin:12px 0"><tbody>` +
+    [["Name", p.name], ["Phone", p.phone || "Not given"], ["First visit", fmtLongDate(p.visitDate)], ["Pastoral Care", pc(p)]].map(([k, v]) => `<tr><td style="padding:2px 16px 2px 0;color:#6f6e69">${esc(k)}</td><td style="padding:2px 0">${esc(v)}</td></tr>`).join("") +
+    `</tbody></table><p style="margin:0 0 12px"><a href="${esc(personUrl(a.appUrl, p.id))}">Open ${esc(p.name)}</a></p>`).join("");
+  const html = wrap(`<p>Hi ${esc(first)},</p><p>${esc(one ? a.people[0].name : names)} ${lead}</p>${blockHtml}<p>Thank you for caring for our people.</p>`, a.appUrl);
+  return { subject, text, html };
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** 2026-12-20 -> "20 December 2026" (no time zones involved). */
+function fmtLongDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
 }

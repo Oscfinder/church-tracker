@@ -145,7 +145,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                       <td className={`${td} num ${over ? "font-semibold text-red-700" : "text-ink-2"}`}>
                         {tab === "progress" ? <>{since === null ? "–" : `${since}d ago`} <span className="text-xs font-normal text-ink-3">{last ? `(${fmtShort(last.created_at)})` : ""}</span></>
                           : tab === "closed" ? <>{f.closedAt ? fmtShort(f.closedAt) : "–"}{f.autoClosed && <span className="block text-xs font-normal text-ink-3">after 6 months</span>}</>
-                          : <>{f.ageDays}d <span className="text-xs font-normal text-ink-3">({fmtShort(f.created_at)})</span></>}
+                          : <>{f.ageDays}d <span className="text-xs font-normal text-ink-3">({fmtShort(f.clockStart ?? f.created_at)})</span></>}
                       </td>
                       <td className={td}>
                         <StatusPill status={f.status} overdue={over} />

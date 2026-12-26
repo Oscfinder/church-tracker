@@ -6,6 +6,7 @@ import { td, tdSn, th } from "@/components/ui";
 import { EditGroupModal } from "@/components/edit-group-modal";
 import type { Leader } from "@/components/add-group-modal";
 import { PagedTable } from "@/components/paged-table";
+import { DeleteButton } from "@/components/delete-button";
 
 export type GroupRow = {
   id: string; name: string; kind: "cell" | "home_cell" | "homogeneous" | "fellowship"; leader: string | null; memberCount: number;
@@ -14,7 +15,7 @@ export type GroupRow = {
 };
 
 /** One table of cells or groups, same look as the People table. A row opens the group's detail page. */
-export function GroupTable({ rows, empty, leaders }: { rows: GroupRow[]; empty: string; leaders: Leader[] }) {
+export function GroupTable({ rows, empty, leaders, canDelete = false }: { rows: GroupRow[]; empty: string; leaders: Leader[]; canDelete?: boolean }) {
   const router = useRouter();
 
   return (
@@ -34,6 +35,7 @@ export function GroupTable({ rows, empty, leaders }: { rows: GroupRow[]; empty: 
               <td className={td} onClick={(e) => e.stopPropagation()}>
                 <div className="flex flex-wrap items-center gap-3">
                   <EditGroupModal compact leaders={leaders} group={{ id: r.id, name: r.name, kind: r.kind, leader_name: r.leader }} />
+                  {canDelete && r.kind !== "fellowship" && <DeleteButton kind="group" ids={[r.id]} label="Delete" compact />}
                   {r.open > 0
                     ? <Link href={`/follow-ups?group=${r.id}`} className="whitespace-nowrap text-xs font-medium text-brand hover:underline">{r.open} open follow-up{r.open === 1 ? "" : "s"} &rarr;</Link>
                     : <span className="text-xs text-ink-3">No open follow-ups</span>}

@@ -92,7 +92,7 @@ export function leaderMetrics(m: Model, groups: Group[], period: Period, personI
 
   const firstDays = fus
     .filter((f) => inP(f.created_at, period) && f.logs.length)
-    .map((f) => Math.max(0, diffDays(f.logs.map((l) => day(l.created_at)).sort()[0], day(f.created_at))));
+    .map((f) => Math.max(0, diffDays(f.logs.map((l) => day(l.created_at)).sort()[0], day(f.clockStart ?? f.created_at))));
 
   // Missed service (virtual cells only): see lib/missed-service.ts for what an item is.
   const cellIds = new Set(groups.filter((g) => g.kind === "cell").map((g) => g.id));

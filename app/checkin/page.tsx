@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAttendanceAccess } from "@/lib/auth";
 import { CheckCircle2 } from "lucide-react";
 import { loadModel } from "@/lib/db";
-import { STAGE_LABEL, isMemberStage } from "@/lib/compute";
+import { STAGE_LABEL, inCellWindow } from "@/lib/compute";
 import { fmtDateTime, fmtLong, fmtShort } from "@/lib/dates";
 import { loadActiveSubmissions, loadLatestReopens } from "@/lib/attendance-lock";
 import { LeaderBars, SubmissionPanel, type PanelRow } from "@/components/submission-panel";
@@ -32,7 +32,7 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
   const svcLabel = (s: { service_date: string; type: string }) => `${fmtLong(s.service_date)}${s.type !== "Sunday Service" ? ` · ${s.type}` : ""}`;
   // "N present" next to each service: everyone for full access, only the leader's own people for a leader.
   const presentOn = new Map<string, number>();
-  for (const p of people) for (const d of m.visitsBy.get(p.id) ?? []) presentOn.set(d, (presentOn.get(d) ?? 0) + 1);
+  for (const p of people) if (!p.systemUser) for (const d of m.visitsBy.get(p.id) ?? []) presentOn.set(d, (presentOn.get(d) ?? 0) + 1);
   const serviceOptions = allServices.map((s) => ({ id: s.id, label: svcLabel(s) }));
   const pickerOptions = allServices.map((s) => ({ id: s.id, label: svcLabel(s), present: presentOn.get(s.service_date) ?? 0 }));
 
@@ -43,7 +43,8 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
   const cellsForPanel = full ? [...m.cells, ...m.homeCells] : ledCells; // full access sees every cell; a leader only their own
   const lockedFor = (p: { cell_id: string | null; home_cell_id: string | null }) => !full && [p.cell_id, p.home_cell_id].some((id) => !!id && submissions.has(id));
   const panelRows = cellsForPanel.map((g) => {
-    const members = m.people.filter((p) => (g.kind === "cell" ? p.cell_id : p.home_cell_id) === g.id);
+    // Counts are for the congregation (leaders and other logins are left out). A virtual cell counts its people for 6 months from when each was put in it, Members included.
+    const members = m.congregation.filter((p) => (g.kind === "cell" ? p.cell_id === g.id && inCellWindow(p.virtual_cell_assigned_at, m.today) : p.home_cell_id === g.id));
     const here = service ? members.filter((p) => (m.visitsBy.get(p.id) ?? []).includes(service.service_date)).length : 0;
     return { g, total: members.length, here, sub: submissions.get(g.id) as { submitted_by_name: string; submitted_at: string; on_behalf?: boolean; on_behalf_for_name?: string | null } | undefined, reopen: reopens.get(g.id) as { reopened_by_name: string; reopened_at: string; reason: string | null } | undefined };
   });
@@ -60,8 +61,7 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
   const rows = people.map((p) => ({ id: p.id, name: p.full_name, phone: p.phone, stageLabel: STAGE_LABEL[p.stage], present: present.has(p.id),
     stage: p.stage, gender: p.gender, marital: p.marital_status, locked: lockedFor(p),
     dept: p.deptName ?? "",
-    // members belong to a home cell, newcomers to a virtual cell
-    cell: (isMemberStage(p.stage) ? p.homeCell?.name : p.cell?.name) ?? "",
+    cell: p.cell?.name ?? "",
     group: p.group?.name ?? "",
     address: p.address ?? "", visits: p.visits, lastSeen: p.lastSeen ? fmtShort(p.lastSeen) : "–",
   }));
@@ -92,7 +92,7 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
       </div>
 
       {!full && (
-        <p className="mb-4 text-sm text-ink-3">You can mark attendance for the people in your cells ({people.length}). When you have finished a cell, press Submit attendance: it is final, and only a pastor, minister or the pastoral team can re-open it (they can also submit for you). Only they can create or change services.</p>
+        <p className="mb-4 text-sm text-ink-3">You can mark attendance for the people in your cells ({people.length}). People stay on your virtual cell list for 6 months from the day they were put in it, even after they become Members (the Stage column shows who already is one). When you have finished a cell, press Submit attendance: it is final, and only a pastor, minister or the pastoral team can re-open it (they can also submit for you). Only they can create or change services.</p>
       )}
 
       {service && panelRows.length > 0 && (

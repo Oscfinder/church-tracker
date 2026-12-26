@@ -54,6 +54,8 @@ export type Person = {
   pastoral_care_id: string | null;
   /** When they were first put in a virtual cell. Set once, never reset by moving them. */
   virtual_cell_assigned_at: string | null;
+  /** When the current Pastoral Care person was assigned. The Pastoral Care follow-up clock (3 days to first contact) starts here. */
+  pastoral_care_assigned_at: string | null;
   // Integrated = joined a serving department, a home cell or a fellowship (see lib/actions.ts markIntegrated)
   integrated_at: string | null;
   integrated_via: IntegrationVia | null;
@@ -133,6 +135,8 @@ export type Snapshot = {
   attendance_submissions: AttendanceSubmission[];
   attendance_reopens: AttendanceReopen[];
   missed_service_contacts: MissedServiceContact[];
+  /** person ids that have a login (Pastor, Minister, Coordinator, Pastoral Care member, leader). Admins are left out of the snapshot altogether. Not a table. */
+  login_person_ids?: string[];
 };
 /** A leader's "Submit attendance" for one cell (or home cell) and one service. Never edited: it stops counting when a re-open points at it. */
 export type AttendanceSubmission = {
@@ -156,4 +160,4 @@ export type AttendanceReopen = {
   reopened_at: string;
   reason: string | null;
 };
-export type TableName = keyof Snapshot;
+export type TableName = Exclude<keyof Snapshot, "login_person_ids">;

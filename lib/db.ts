@@ -41,6 +41,16 @@ async function adminPersonIds(): Promise<Set<string>> {
   }
 }
 
+/** Everyone with a login except admins (who are removed from the snapshot anyway). They are "system users": managed on the Users screen, not counted in the congregation. */
+async function loginPersonIds(): Promise<string[]> {
+  try {
+    const { data } = await getDb().from("app_users").select("person_id, role");
+    return [...new Set(((data ?? []) as { person_id: string; role: string }[]).filter((r) => r.role !== "admin").map((r) => r.person_id))];
+  } catch {
+    return [];
+  }
+}
+
 export async function loadSnapshot(): Promise<Snapshot> {
   const [people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts] = await Promise.all([
     fetchAll("people"), fetchAll("groups"), fetchAll("departments"), fetchAll("services"),
@@ -48,7 +58,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     fetchAll("attendance_submissions"), fetchAll("attendance_reopens"), fetchAll("missed_service_contacts"),
   ]);
   const admins = await adminPersonIds();
-  return { people: admins.size ? people.filter((p) => !admins.has((p as { id: string }).id)) : people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts } as Snapshot;
+  return { people: admins.size ? people.filter((p) => !admins.has((p as { id: string }).id)) : people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts, login_person_ids: await loginPersonIds() } as Snapshot;
 }
 
 /** One computed model per request. */

@@ -1,5 +1,6 @@
 import type { Group } from "./types";
-import { isMemberStage, type Stage } from "./compute";
+import { inCellWindow, isMemberStage, type Stage } from "./compute";
+import { todayISO } from "./dates";
 
 // What a person may see and do, worked out once from their login and the groups they lead (groups.leader_id = their person id).
 // Admin, pastor and minister are "full": no limits. A Pastoral Care member sees only the people assigned to them; the Coordinator also sees
@@ -9,6 +10,8 @@ import { isMemberStage, type Stage } from "./compute";
 export type PersonScopeFields = {
   cell_id: string | null; home_cell_id: string | null; group_id: string | null; fellowship_id: string | null;
   pastoral_care_id: string | null; role: string;
+  /** When the person was first put in a virtual cell (starts the 6 month check-in window). Optional: a missing date counts as inside the window. */
+  virtual_cell_assigned_at?: string | null;
 };
 
 /** The fields of a follow-up that decide whether someone may act on it. `pastoral_care_id` is the one on the follow-up's person. */
@@ -30,7 +33,7 @@ export type Scope = {
   canAssign: boolean;
   /** Open this person's profile and see them in lists. */
   canSeePerson: (p: PersonScopeFields) => boolean;
-  /** Mark this person present: they are in one of the leader's virtual cells or home cells. */
+  /** Mark this person present: they are in one of the leader's home cells, or in one of the leader's virtual cells and still inside its 6 month window. */
   canMarkAttendance: (p: PersonScopeFields) => boolean;
   /** Place this person in a department: full access, or the leader of the virtual cell they are in, when they are a Member (4+ visits, not serving yet). */
   canPlace: (p: { cell_id: string | null; stage: string }) => boolean;
@@ -46,7 +49,7 @@ export type Scope = {
   canSeeFollowUp: (f: FollowUpScopeFields) => boolean;
 };
 
-export function buildScope(groups: Group[], full: boolean, pastoral: PastoralScope | null = null): Scope {
+export function buildScope(groups: Group[], full: boolean, pastoral: PastoralScope | null = null, today: string = todayISO()): Scope {
   const of = (kind: Group["kind"]) => groups.filter((g) => g.kind === kind);
   const cells = of("cell"), homeCells = of("home_cell"), homogeneous = of("homogeneous"), fellowships = of("fellowship");
   const ids = (list: Group[]) => new Set(list.map((g) => g.id));
@@ -74,7 +77,8 @@ export function buildScope(groups: Group[], full: boolean, pastoral: PastoralSco
       || (!!p.fellowship_id && fellowshipIds.has(p.fellowship_id))
       || mine(p)
       || (coordinator && p.role === "attendee"),
-    canMarkAttendance: (p) => full || inOwnCell(p) || (!!p.home_cell_id && homeIds.has(p.home_cell_id)),
+    // A virtual cell leader checks in everyone in the cell (Members too) for 6 months from the day the person was put in it; a home cell has no such limit.
+    canMarkAttendance: (p) => full || (inOwnCell(p) && inCellWindow(p.virtual_cell_assigned_at, today)) || (!!p.home_cell_id && homeIds.has(p.home_cell_id)),
     canPlace: (p) => full || (p.stage === "member" && inOwnCell(p)),
     canSetHomeCell: (p) => full || (isMemberStage(p.stage as Stage) && inOwnCell(p)),
     canManageOwnCellPerson: (p) => full || inOwnCell(p),

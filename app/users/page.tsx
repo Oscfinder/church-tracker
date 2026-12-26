@@ -7,11 +7,12 @@ import { recentEmails, type EmailLogRow } from "@/lib/notices";
 import { ActiveToggle, CreateLoginModal, ResetPasswordModal, RoleChanger } from "@/components/users-admin";
 import { Card, Empty, PageHeader, td, tdSn, th } from "@/components/ui";
 import { PagedTable } from "@/components/paged-table";
+import { DeleteButton } from "@/components/delete-button";
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Never";
 
-const EMAIL_TYPE: Record<string, string> = { leader_assignment: "Leader", pastoral_care: "Pastoral Care", welcome: "Welcome", password_reset: "Password reset", other: "Other" };
+const EMAIL_TYPE: Record<string, string> = { leader_assignment: "Virtual cell leader", pastoral_assignment: "Pastoral Care assigned", pastoral_care: "Pastoral Care", welcome: "Welcome", password_reset: "Password reset", other: "Other" };
 const EMAIL_STATUS: Record<string, { label: string; cls: string }> = {
   sent: { label: "Sent", cls: "bg-green-100 text-green-900" },
   failed: { label: "Failed", cls: "bg-red-100 text-red-800" },
@@ -45,7 +46,10 @@ export default async function Users() {
   return (
     <>
       <PageHeader title="Users" subtitle="Who can log in, and what they can do. The Admin, Pastors and Ministers see everything. Pastoral Care Coordinators and Pastoral Care members see only the first timers they work with; leaders see their own groups.">
-        {!problem && <CreateLoginModal people={people} allowed={allowed} />}
+        <div className="flex flex-wrap items-center gap-2">
+          {me.role === "admin" && <Link href="/admin" className="text-sm font-medium text-brand hover:underline">Admin settings</Link>}
+          {!problem && <CreateLoginModal people={people} allowed={allowed} />}
+        </div>
       </PageHeader>
 
       {problem ? (
@@ -78,6 +82,7 @@ export default async function Users() {
                           {u.id !== me.id && <RoleChanger userId={u.id} name={u.name} role={u.role} allowed={allowed} />}
                           <ResetPasswordModal userId={u.id} name={u.name} />
                           <ActiveToggle userId={u.id} name={u.name} active={u.active} isSelf={u.id === me.id} />
+                          {me.role === "admin" && u.id !== me.id && <DeleteButton kind="login" ids={[u.id]} label="Delete login" compact />}
                         </div>)}
                       </td>
                     </tr>
