@@ -10,6 +10,12 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-27: Follow-ups filter row no longer shifts while loading
+- **What changed:** the "Loading…" text and spinner used to appear at the start of the filter row and push the buttons sideways. The row now has a fixed 20px spot at its right end that is always there; while loading it shows only a small spinner icon, no text. Nothing else changed. No data changes.
+- **Files:** `components/follow-up-filters.tsx`.
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run, so the no-shift result is not seen on screen. On a very narrow screen where the row wraps, the spot sits at the end of the last line.
+
 ## 2026-12-27: Place button removed (narrow version)
 - **What changed:** the Place button and its dialog are gone from Follow-ups (the Integrated line is now just the badge). In My people, the "New members to place" tab loses the department dropdown and its Place button; the "Open profile" link stays. Nothing else changed: the Serving department form on the person profile (including its "Place in department" button), the tab name, all wording and the user guide are as they were. My to-do had no Place button. No data changes, no SQL.
 - **Correction:** an earlier version of this change today also renamed the tab to "New members to integrate", reworded help text, renamed the profile button and edited the user guide. That went further than asked, and those extras were reverted in this commit.

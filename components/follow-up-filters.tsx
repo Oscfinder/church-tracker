@@ -69,7 +69,6 @@ export function FollowUpFilters({ params, counts, leaders, groups, groupLabel }:
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        {router.pending && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-ink-3"><Spinner /> Loading…</span>}
         <div role="group" aria-label="Integrated" className="inline-flex overflow-hidden rounded-lg border border-line bg-surface text-sm">
           {([["", "All"], ["yes", "Integrated"], ["no", "Not integrated"]] as const).map(([v, l]) => (
             <button key={v} type="button" aria-pressed={params.integrated === v} onClick={() => go({ integrated: v })}
@@ -93,6 +92,8 @@ export function FollowUpFilters({ params, counts, leaders, groups, groupLabel }:
           <input type="search" value={q} onChange={(e) => onSearch(e.target.value)} placeholder="Search name or phone" aria-label="Search by name or phone" className={`${field} pl-9`} />
         </div>
         {narrowed && <Link href={href({ tab: params.tab, leader: "", q: "", group: "", integrated: "" })} className="text-sm font-medium text-ink-3 underline hover:text-ink">Clear filters</Link>}
+        {/* A fixed spot at the end of the row, always there, so the filters never shift while loading. */}
+        <span role="status" aria-label={router.pending ? "Loading" : undefined} className="ml-auto inline-flex size-5 shrink-0 items-center justify-center text-ink-3">{router.pending && <Spinner />}</span>
       </div>
 
       {params.group && groupLabel && !showGroup && (
