@@ -112,6 +112,8 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
   const ownGroups = scope.full ? [] : scope.groups.filter((g) => g.kind !== "home_cell");
   const groupObj = group && scope.canSeeGroup(group) ? m.groupById.get(group) : null;
 
+  const flat = !scope.full; // Pastoral Care members, the Coordinator and leaders get one flat table; full access keeps the Person | Pastoral Care | Virtual cell layout
+  const pcMode = flat && showPC && !showCell;
   const cell = (f: FollowUpView | null, kind: "pc" | "cell") => <FollowUpCell f={f} kind={kind} want={want} tab={tab} m={m} scope={scope} />;
   const label = "mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-3 md:hidden";
   const colCls = "block px-4 py-3 align-top md:table-cell";
@@ -136,6 +138,52 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
             {narrowed && <> <Link href={`/follow-ups?tab=${tab}`} className="font-medium text-brand underline">Clear filters</Link></>}
           </Empty>
         ) : (
+          flat ? (
+          <PagedTable scrollClassName="max-h-[75vh] overflow-auto" label="people" tableClassName="block w-full text-sm md:table" bodyClassName="block divide-y divide-line md:table-row-group"
+            head={<thead className="sticky top-0 z-10 hidden border-b border-line bg-surface md:table-header-group"><tr>
+              <th className={th}>Person</th><th className={th}>Stage</th><th className={th}>Integrated</th><th className={th}>{pcMode ? "Virtual cell" : "Pastoral Care"}</th>
+              <th className={th}>Status</th><th className={th}>Last contact</th><th className={th}>Actions</th>
+            </tr></thead>}
+            rows={sorted.map((r) => {
+              // The follow-up this user works on: a Pastoral Care member's Pastoral Care one, a leader's own (the one in this tab first).
+              const f = pcMode ? r.pc : r.cell.find((x) => x.status === want) ?? r.cell[0] ?? null;
+              const dim = !!f && f.status !== want;
+              const last = f?.logs[0];
+              const since = f ? daysSinceContact(f, m.today) : null;
+              const c = "block px-4 py-1.5 align-middle md:table-cell md:py-2";
+              const lb = (t: string) => <span className={label}>{t}</span>;
+              return (
+                <tr key={r.person.id} className={`block py-2 hover:bg-background/60 md:table-row md:py-0 ${dim ? "opacity-60" : ""}`}>
+                  <td className={c}>
+                    <PersonLink id={r.person.id} name={r.person.full_name} />
+                    {r.person.phone && <a href={`tel:${r.person.phone}`} className="block text-xs text-ink-3 hover:text-brand">{r.person.phone}</a>}
+                  </td>
+                  <td className={c}>{lb("Stage")}<StageBadge stage={r.person.stage} /></td>
+                  <td className={c}>{lb("Integrated")}<IntegratedLine p={r.person} m={m} scope={scope} /></td>
+                  <td className={`${c} text-xs text-ink-2`}>{lb(pcMode ? "Virtual cell" : "Pastoral Care")}
+                    {pcMode
+                      ? (r.cell[0] ? <><div className="text-sm font-medium text-ink">{r.cell[0].label}</div><div className="text-ink-3">{r.cell[0].responsible ?? "No leader set"}</div></> : <span className="text-ink-3">No virtual cell</span>)
+                      : m.pastoralStatusBy.get(r.person.id)}
+                  </td>
+                  <td className={c}>{lb("Status")}
+                    {f ? <span className="inline-flex flex-wrap items-center gap-1.5"><StatusPill status={f.status} />{f.overdue && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>}</span> : <span className="text-xs text-ink-3">–</span>}
+                  </td>
+                  <td className={`${c} text-xs text-ink-2`}>{lb("Last contact")}
+                    {!f ? "–" : f.status === "closed" ? <>Closed {f.closedAt ? fmtShort(f.closedAt) : ""}{f.autoClosed ? " (6 months)" : ""}</>
+                      : last ? <>{fmtShort(last.created_at)}{since !== null ? <span className="text-ink-3"> · {since}d ago</span> : ""}</>
+                      : <span className="text-ink-3">Not yet · waiting {f.ageDays}d</span>}
+                  </td>
+                  <td className={c}>{lb("Actions")}
+                    {!f ? null : f.unassigned
+                      ? (scope.canAssign ? <Link href={`/people/${r.person.id}`} className={`${btnGhost} !px-3 !py-1 text-xs`}>Assign</Link> : <span className="text-xs text-ink-3">Waiting to be assigned</span>)
+                      : scope.canActOnFollowUp(followUpScope(f))
+                        ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
+                        : f.status !== "closed" && <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
+                  </td>
+                </tr>
+              );
+            })} />
+          ) :
           <PagedTable scrollClassName="max-h-[75vh] overflow-auto" label="people" tableClassName="block w-full text-sm md:table" bodyClassName="block divide-y divide-line md:table-row-group"
             head={<thead className="sticky top-0 z-10 hidden border-b border-line bg-surface md:table-header-group"><tr>
               <th className={th}>Person</th>{showPC && <th className={th}>Pastoral Care</th>}{showCell && <th className={th}>Virtual cell</th>}

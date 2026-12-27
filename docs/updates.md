@@ -10,6 +10,18 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-27: Follow-ups, flat table for leaders and Pastoral Care
+- **What changed:**
+  - **Admin, Pastor and Minister:** unchanged (Person | Pastoral Care | Virtual cell, one row per person).
+  - **Virtual cell leaders:** one flat table, one row per person, no stacking: Person (name, phone) | Stage | Integrated (green "Integrated: [name]", or amber "Not integrated" with the small Place button) | Pastoral Care (the status line: "Not assigned", "Not yet contacted by [name]" or "Contacted by [name] on [date]") | Status (chip, with a small red "Overdue" tag next to it) | Last contact (date and "6d ago", or "Not yet, waiting Nd", or "Closed [date]") | Actions (Log contact and Close side by side).
+  - **Pastoral Care members and the Coordinator:** the same flat table with "Virtual cell" (cell name and leader) in place of the Pastoral Care column. Log contact and Close are side by side, and Close is greyed out until a contact is logged (existing rule, server-checked too). The Coordinator still gets "Assign" on a person with nobody assigned.
+  - Tabs, segmented Integrated filter, search, paged table, sticky header and spinners are as before. On a phone each person is a card with the same fields, labelled.
+  - A person whose own follow-up is not in the selected tab's status shows dimmed with its own status. No data changes, no SQL.
+- **Files:** `app/follow-ups/page.tsx`.
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run, so row height, the phone cards and each role's view were not looked at on screen; Log contact, Close and Place were not used.
+- **Judgement calls:** a leader who somehow has more than one follow-up for a person (for example a cell and an old fellowship one) sees the one in the selected tab first, otherwise the first; the others are not shown in this table.
+
 ## 2026-12-27: Users page in tabs, and the Logins table fits
 - **What changed:**
   - **Tabs:** "Logins" (default) and "Email log", each with a count badge, kept in the address (`?tab=emails`). On a phone the tabs scroll sideways.
