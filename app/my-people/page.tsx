@@ -3,13 +3,13 @@ import { getScope, requireUser, ROLE_LABEL } from "@/lib/auth";
 import { loadModel } from "@/lib/db";
 import { membersOfGroup, type PersonView } from "@/lib/compute";
 import type { Group } from "@/lib/types";
-import { placeInDepartment, setGroupChatAdded } from "@/lib/actions";
+import { setGroupChatAdded } from "@/lib/actions";
 import { MissedTable } from "@/components/missed-table";
 import { MyPeopleTabs, type TabDef } from "@/components/my-people-tabs";
 import { MISSED_OVERDUE_DAYS, openItems } from "@/lib/missed-service";
 import { loadAuthors } from "@/lib/users";
 import { fmtShort } from "@/lib/dates";
-import { Card, ClosedNotIntegratedBadge, Empty, IntegratedBadge, PageHeader, PersonLink, StageBadge, StatusPill, btn, btnGhost, field, td, tdSn, th } from "@/components/ui";
+import { Card, ClosedNotIntegratedBadge, Empty, IntegratedBadge, PageHeader, PersonLink, StageBadge, StatusPill, btnGhost, td, tdSn, th } from "@/components/ui";
 import { SubmitButton } from "@/components/spinner";
 import { PagedTable } from "@/components/paged-table";
 
@@ -78,7 +78,8 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
       { key: "overdue", label: "Overdue", n: overdue.length },
       { key: "ready", label: "Ready to close", n: ready.length },
     ];
-    const tab = tabs.some((t) => t.key === sp.tab) ? sp.tab! : "all";
+    const wantedTab = sp.tab === "place" ? "integrate" : sp.tab; // old links
+  const tab = tabs.some((t) => t.key === wantedTab) ? wantedTab! : "all";
     const help = {
       all: "The people assigned to you for Pastoral Care.",
       notcontacted: "Assigned to you with no contact logged yet. Make first contact within 3 days.",
@@ -120,7 +121,7 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
   const missed = openItems(m.missed).filter((i) => activeCellIds.has(i.cellId))
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || Number(a.status === "contacted") - Number(b.status === "contacted") || a.startDate.localeCompare(b.startDate));
   // Members (4+ visits) with no Department, Home cell or Fellowship yet. Someone serving is a Worker (stage), so "member" here means not serving.
-  const toPlace = inCells.filter((p) => p.stage === "member" && !p.department_id && !p.home_cell_id && !p.fellowship_id)
+  const toIntegrate = inCells.filter((p) => p.stage === "member" && !p.department_id && !p.home_cell_id && !p.fellowship_id)
     .sort((a, b) => (b.memberSince ?? "").localeCompare(a.memberSince ?? ""));
   const noChat = inCells.filter((p) => !p.group_chat_added_at);
   const notIntegrated = inCells.filter((p) => !p.integrated);
@@ -129,16 +130,17 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
     { key: "all", label: "All my people", n: all.length },
     ...(ledCells.length ? [
       { key: "missed", label: "Missed service", n: missed.length, badge: missed.filter((i) => i.overdue).length },
-      { key: "place", label: "New members to place", n: toPlace.length },
+      { key: "integrate", label: "New members to integrate", n: toIntegrate.length },
       { key: "chat", label: "Not in group chat", n: noChat.length },
       { key: "integrated", label: "Not yet Integrated", n: notIntegrated.length },
     ] : []),
   ];
-  const tab = tabs.some((t) => t.key === sp.tab) ? sp.tab! : "all";
+  const wantedTab = sp.tab === "place" ? "integrate" : sp.tab; // old links
+  const tab = tabs.some((t) => t.key === wantedTab) ? wantedTab! : "all";
   const help = {
     all: "Everyone in the virtual cells you lead (and any homogeneous group or fellowship).",
     missed: `Newcomers in your virtual cells who were not marked present at a service whose attendance you submitted. Contact them within ${MISSED_OVERDUE_DAYS} days of the service; if they miss another one after your contact, it goes back to Needs first contact. It clears when they come back or become a member.`,
-    place: "Members (4+ visits) not yet in a Department, Home cell or Fellowship. Place each one.",
+    integrate: "Members (4+ visits) not yet in a Department, Home cell or Fellowship. Open their profile to set one.",
     chat: "People in your virtual cells you have not yet marked as added to the virtual cell group chat. Ticking it does not make anyone Integrated.",
     integrated: "People in your virtual cells who have not yet joined a Department, Home cell or Fellowship.",
   }[tab]!;
@@ -185,29 +187,19 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
 
       {tab === "missed" && <MissedTable items={missed} m={m} empty="No one in your virtual cells is waiting for a missed-service contact." authors={await loadAuthors()} />}
 
-      {tab === "place" && (
+      {tab === "integrate" && (
         <Card className="!p-0">
-          {toPlace.length === 0 ? <Empty>No one is waiting to be placed.</Empty> : (
+          {toIntegrate.length === 0 ? <Empty>No one is waiting to be integrated.</Empty> : (
             <div className="overflow-x-auto">
               <PagedTable label="people" tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                  <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Virtual cell</th><th className={th}>Member since</th><th className={th}>Wants to join</th><th className={th}>Place in a department</th><th className={th}>Home cell or Fellowship</th>
-                </tr></thead>} rows={toPlace.map((p, i) => (
+                  <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Virtual cell</th><th className={th}>Member since</th><th className={th}>Wants to join</th><th className={th}></th>
+                </tr></thead>} rows={toIntegrate.map((p, i) => (
                   <tr key={p.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}><PersonLink id={p.id} name={p.full_name} sub={p.phone} /></td>
                     <td className={`${td} text-ink-2`}>{p.cell?.name ?? "–"}</td>
                     <td className={`${td} num text-ink-2`}>{p.memberSince ? fmtShort(p.memberSince) : "–"}</td>
                     <td className={`${td} text-ink-2`}>{p.interestDeptName ?? <span className="text-ink-3">Not said</span>}</td>
-                    <td className={td}>
-                      <form action={placeInDepartment} className="flex items-center gap-2">
-                        <input type="hidden" name="person_id" value={p.id} />
-                        <select name="department_id" required defaultValue={p.interest_department_id ?? ""} aria-label={`Department for ${p.full_name}`} className={`${field} !w-56 !py-1.5`}>
-                          <option value="" disabled>Choose a department…</option>
-                          {m.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                        </select>
-                        <SubmitButton className={`${btn} !px-3 !py-1.5`}>Place</SubmitButton>
-                      </form>
-                    </td>
                     <td className={td}><Link href={`/people/${p.id}`} className="text-xs font-medium text-brand hover:underline">Open profile &rarr;</Link></td>
                   </tr>
                 ))} />

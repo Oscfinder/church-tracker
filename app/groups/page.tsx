@@ -48,7 +48,7 @@ export default async function Groups({ searchParams }: { searchParams: Promise<{
     { key: "home", label: "Home cells", n: sections.home.rows.length, kind: "home_cell" as const, help: "Cells for members, with no size limit." },
     { key: "homogeneous", label: "Homogeneous groups", n: sections.homogeneous.rows.length, kind: "homogeneous" as const, help: "Groups newcomers and members can be placed in, like Trailblazers or Ascent." },
     { key: "fellowships", label: "Fellowships", n: sections.fellowships.rows.length, kind: null, help: "The fixed fellowships. A person is placed in one from their profile." },
-    { key: "departments", label: "Departments", n: departments.length, kind: null, help: "Where workers and ministers serve. Place a person from their profile (Serving department)." },
+    { key: "departments", label: "Departments", n: departments.length, kind: null, help: "Where workers and ministers serve. Set a person's department from their profile (Serving department)." },
   ];
   const tab = TABS.find((t) => t.key === sp.tab) ?? TABS[0];
 

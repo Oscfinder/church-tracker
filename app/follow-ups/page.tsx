@@ -130,7 +130,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
       />
       <p className="mb-3 text-sm text-ink-3">{HELP[tab]}</p>
 
-      {tab === "missed" ? <MissedTab items={missedRows} m={m} narrowed={narrowed} scope={scope} /> : (
+      {tab === "missed" ? <MissedTab items={missedRows} m={m} narrowed={narrowed} /> : (
       <Card className="!p-0">
         {sorted.length === 0 ? (
           <Empty>
@@ -159,7 +159,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                     {r.person.phone && <a href={`tel:${r.person.phone}`} className="block text-xs text-ink-3 hover:text-brand">{r.person.phone}</a>}
                   </td>
                   <td className={c}>{lb("Stage")}<StageBadge stage={r.person.stage} /></td>
-                  <td className={c}>{lb("Integrated")}<IntegratedLine p={r.person} m={m} scope={scope} /></td>
+                  <td className={c}>{lb("Integrated")}<IntegratedLine p={r.person} /></td>
                   <td className={`${c} text-xs text-ink-2`}>{lb(pcMode ? "Virtual cell" : "Pastoral Care")}
                     {pcMode
                       ? (r.cell[0] ? <><div className="text-sm font-medium text-ink">{r.cell[0].label}</div><div className="text-ink-3">{r.cell[0].responsible ?? "No leader set"}</div></> : <span className="text-ink-3">No virtual cell</span>)
@@ -194,7 +194,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                   <PersonLink id={r.person.id} name={r.person.full_name} />
                   <div className="mt-1 flex flex-wrap items-center gap-1.5"><StageBadge stage={r.person.stage} />{r.person.closedNotIntegrated && <ClosedNotIntegratedBadge />}</div>
                   {r.person.phone && <a href={`tel:${r.person.phone}`} className="mt-1 block text-xs text-ink-3 hover:text-brand">{r.person.phone}</a>}
-                  <IntegratedLine p={r.person} m={m} scope={scope} />
+                  <IntegratedLine p={r.person} />
                 </td>
                 {showPC && <td className={colCls}><span className={label}>Pastoral Care</span>{cell(r.pc, "pc")}</td>}
                 {showCell && <td className={colCls}><span className={label}>Virtual cell</span>
@@ -246,7 +246,7 @@ function FollowUpCell({ f, kind, want, tab, m, scope }: { f: FollowUpView | null
 }
 
 /** The Missed service tab: the shared table with a short explanation above it. */
-async function MissedTab({ items, m, narrowed, scope }: { items: MissedItem[]; m: Model; narrowed: boolean; scope: Scope }) {
+async function MissedTab({ items, m, narrowed }: { items: MissedItem[]; m: Model; narrowed: boolean }) {
   const authors = await loadAuthors();
   const rows = items.slice(0, LIMIT);
   return (
@@ -256,7 +256,7 @@ async function MissedTab({ items, m, narrowed, scope }: { items: MissedItem[]; m
         It clears when they attend a later service or become a member. If they miss another service after your last contact it goes back to Needs first contact. Overdue = still Needs first contact {MISSED_OVERDUE_DAYS} days after the service (after the newest missed one, once you have contacted them).
         {" "}Showing <span className="font-medium text-ink-2">{rows.length}</span>{items.length > LIMIT && <> of {items.length}</>}.
       </p>
-      <MissedTable items={rows} m={m} empty={narrowed ? "No missed-service items match these filters." : "No one is waiting to be followed up for a missed service."} clearHref={narrowed ? "/follow-ups?tab=missed" : undefined} authors={authors} scope={scope} />
+      <MissedTable items={rows} m={m} empty={narrowed ? "No missed-service items match these filters." : "No one is waiting to be followed up for a missed service."} clearHref={narrowed ? "/follow-ups?tab=missed" : undefined} authors={authors} showIntegrated />
     </>
   );
 }

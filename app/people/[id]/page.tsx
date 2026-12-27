@@ -161,7 +161,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                         <option value="" disabled>Choose a department…</option>
                         {m.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                       </select>
-                      <SubmitButton className={btnGhost}>Place in department</SubmitButton>
+                      <SubmitButton className={btnGhost}>Save department</SubmitButton>
                     </form>
                     {full && p.department_id && (
                       <form action={removeFromDepartment}>

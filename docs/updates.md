@@ -10,6 +10,18 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-27: Place button removed
+- **What changed:**
+  - The Place button and its dialog are gone from every screen (Follow-ups, My people). My to-do and the profile had no Place dialog; the profile's department button now says "Save department" instead of "Place in department" (same action and permissions). Integrated is set only from the person's profile (Department, Home cell, Fellowship), with the same logic and permissions as before.
+  - The Integrated badge stays on the Follow-ups rows (green with the name, or amber "Not integrated"); the person's name already links to their profile.
+  - **My people:** the tab "New members to place" is now "New members to integrate" (address `?tab=integrate`; old `?tab=place` links still land on it). Its table no longer has a department form: it lists Name, Virtual cell, Member since, Wants to join and an "Open profile" link. Explanation: "Members (4+ visits) not yet in a Department, Home cell or Fellowship. Open their profile to set one." Empty message: "No one is waiting to be integrated."
+  - Leftover help text that said "Place" was reworded (Church structure Departments line, Departments panel, Create login dialog, user guide).
+  - No data changes, no SQL.
+- **Files:** `components/place-button.tsx` (deleted), `components/integrated-line.tsx`, `components/missed-table.tsx`, `app/follow-ups/page.tsx`, `app/my-people/page.tsx`, `app/people/[id]/page.tsx`, `app/groups/page.tsx`, `components/departments-panel.tsx`, `components/users-admin.tsx`, `docs/user-guide.md`.
+- **Tested:** typecheck, lint and production build pass; no remaining reference to the Place component.
+- **Not tested:** no browser run; the new My people tab and the Follow-ups badge were not looked at on screen. The PDF user guide was not regenerated, so it still describes the old Place button.
+- **Judgement calls:** the backend actions (`placeInDepartment` and friends) are untouched. "Place" in the code names (`canPlace`, `placeInDepartment`) stays because it is internal. Report notes that say "placed in a home cell" were left as plain wording.
+
 ## 2026-12-27: Follow-ups, flat table for leaders and Pastoral Care
 - **What changed:**
   - **Admin, Pastor and Minister:** unchanged (Person | Pastoral Care | Virtual cell, one row per person).

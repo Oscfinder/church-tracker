@@ -6,7 +6,6 @@ import type { ContactMethod } from "@/lib/types";
 import { MissedServiceActions } from "@/components/follow-up-actions";
 import { Card, Empty, PersonLink, td, tdSn, th } from "@/components/ui";
 import { IntegratedLine } from "@/components/integrated-line";
-import type { Scope } from "@/lib/scope";
 import { PagedTable } from "@/components/paged-table";
 
 const METHOD_LABEL: Record<ContactMethod, string> = { call: "Called", sms: "SMS sent", whatsapp: "WhatsApp", visit: "Visited" };
@@ -16,7 +15,7 @@ const STATUS = { needs: "bg-amber-100 text-amber-900", contacted: "bg-sky-100 te
  * The missed-service items as a table: who, cell and leader, the service they missed, how many in a row, the last contact, status and Log contact.
  * Used by the Follow-ups "Missed service" tab and by a cell leader's My people page.
  */
-export function MissedTable({ items, m, empty, clearHref, authors, scope }: { items: MissedItem[]; m: Model; empty: string; clearHref?: string; authors?: Map<string, string>; scope?: Scope }) {
+export function MissedTable({ items, m, empty, clearHref, authors, showIntegrated }: { items: MissedItem[]; m: Model; empty: string; clearHref?: string; authors?: Map<string, string>; showIntegrated?: boolean }) {
   return (
     <Card className="!p-0">
       {items.length === 0 ? (
@@ -39,7 +38,7 @@ export function MissedTable({ items, m, empty, clearHref, authors, scope }: { it
                     <td className={td}>
                       <PersonLink id={i.personId} name={p?.full_name ?? "Unknown"} />
                       {p?.phone && <a href={`tel:${p.phone}`} className="block text-xs text-ink-3 hover:text-brand">{p.phone}</a>}
-                      {scope && p && <IntegratedLine p={p} m={m} scope={scope} />}
+                      {showIntegrated && p && <IntegratedLine p={p} />}
                     </td>
                     <td className={td}>
                       <div className="font-medium">{i.cellName}</div>
