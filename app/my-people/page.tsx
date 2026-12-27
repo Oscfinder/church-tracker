@@ -78,8 +78,7 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
       { key: "overdue", label: "Overdue", n: overdue.length },
       { key: "ready", label: "Ready to close", n: ready.length },
     ];
-    const wantedTab = sp.tab === "place" ? "integrate" : sp.tab; // old links
-  const tab = tabs.some((t) => t.key === wantedTab) ? wantedTab! : "all";
+    const tab = tabs.some((t) => t.key === sp.tab) ? sp.tab! : "all";
     const help = {
       all: "The people assigned to you for Pastoral Care.",
       notcontacted: "Assigned to you with no contact logged yet. Make first contact within 3 days.",
@@ -121,7 +120,7 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
   const missed = openItems(m.missed).filter((i) => activeCellIds.has(i.cellId))
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || Number(a.status === "contacted") - Number(b.status === "contacted") || a.startDate.localeCompare(b.startDate));
   // Members (4+ visits) with no Department, Home cell or Fellowship yet. Someone serving is a Worker (stage), so "member" here means not serving.
-  const toIntegrate = inCells.filter((p) => p.stage === "member" && !p.department_id && !p.home_cell_id && !p.fellowship_id)
+  const toPlace = inCells.filter((p) => p.stage === "member" && !p.department_id && !p.home_cell_id && !p.fellowship_id)
     .sort((a, b) => (b.memberSince ?? "").localeCompare(a.memberSince ?? ""));
   const noChat = inCells.filter((p) => !p.group_chat_added_at);
   const notIntegrated = inCells.filter((p) => !p.integrated);
@@ -130,17 +129,16 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
     { key: "all", label: "All my people", n: all.length },
     ...(ledCells.length ? [
       { key: "missed", label: "Missed service", n: missed.length, badge: missed.filter((i) => i.overdue).length },
-      { key: "integrate", label: "New members to integrate", n: toIntegrate.length },
+      { key: "place", label: "New members to place", n: toPlace.length },
       { key: "chat", label: "Not in group chat", n: noChat.length },
       { key: "integrated", label: "Not yet Integrated", n: notIntegrated.length },
     ] : []),
   ];
-  const wantedTab = sp.tab === "place" ? "integrate" : sp.tab; // old links
-  const tab = tabs.some((t) => t.key === wantedTab) ? wantedTab! : "all";
+  const tab = tabs.some((t) => t.key === sp.tab) ? sp.tab! : "all";
   const help = {
     all: "Everyone in the virtual cells you lead (and any homogeneous group or fellowship).",
     missed: `Newcomers in your virtual cells who were not marked present at a service whose attendance you submitted. Contact them within ${MISSED_OVERDUE_DAYS} days of the service; if they miss another one after your contact, it goes back to Needs first contact. It clears when they come back or become a member.`,
-    integrate: "Members (4+ visits) not yet in a Department, Home cell or Fellowship. Open their profile to set one.",
+    place: "Members (4+ visits) not yet in a Department, Home cell or Fellowship. Place each one.",
     chat: "People in your virtual cells you have not yet marked as added to the virtual cell group chat. Ticking it does not make anyone Integrated.",
     integrated: "People in your virtual cells who have not yet joined a Department, Home cell or Fellowship.",
   }[tab]!;
@@ -187,13 +185,13 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
 
       {tab === "missed" && <MissedTable items={missed} m={m} empty="No one in your virtual cells is waiting for a missed-service contact." authors={await loadAuthors()} />}
 
-      {tab === "integrate" && (
+      {tab === "place" && (
         <Card className="!p-0">
-          {toIntegrate.length === 0 ? <Empty>No one is waiting to be integrated.</Empty> : (
+          {toPlace.length === 0 ? <Empty>No one is waiting to be placed.</Empty> : (
             <div className="overflow-x-auto">
               <PagedTable label="people" tableClassName="w-full text-sm" bodyClassName="divide-y divide-line" head={<thead className="border-b border-line"><tr>
-                  <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Virtual cell</th><th className={th}>Member since</th><th className={th}>Wants to join</th><th className={th}></th>
-                </tr></thead>} rows={toIntegrate.map((p, i) => (
+                  <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Virtual cell</th><th className={th}>Member since</th><th className={th}>Wants to join</th><th className={th}>Home cell or Fellowship</th>
+                </tr></thead>} rows={toPlace.map((p, i) => (
                   <tr key={p.id} className="hover:bg-background/60">
                     <td className={tdSn}>{i + 1}</td>
                     <td className={td}><PersonLink id={p.id} name={p.full_name} sub={p.phone} /></td>

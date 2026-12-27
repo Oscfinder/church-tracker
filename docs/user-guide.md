@@ -223,7 +223,7 @@ When you sign in you see **My people**, and the other pages you are allowed to u
 You only ever see **the people and groups you lead**. If you lead more than one group, you get all of them. If your page says "not set as the leader of any group", ask a pastor to set you on **Cells & Groups**.
 
 ### My people
-Your people in each group you lead, with their stage and last visit. If you lead a virtual cell, **New members to integrate** lists your members who are not yet in a Department, Home cell or Fellowship: press **Open profile** and set one there.
+Your people in each group you lead, with their stage and last visit. If you lead a virtual cell, **New members to place** lists your members who can be placed in a department: choose the department and press **Place**.
 
 ### Check-in (cell and home cell leaders)
 1. Choose the service.

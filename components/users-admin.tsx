@@ -70,7 +70,7 @@ function CreateForm({ people, onDone, allowed }: { people: PersonChoice[]; onDon
           </div>
           <div><label htmlFor="cl_phone" className="mb-1 block text-xs font-medium text-ink-3">Phone (optional)</label>
             <input id="cl_phone" name="new_phone" type="tel" className={field} /></div>
-          <p className="text-xs text-ink-3">Added to People as a member. Set their home cell from their profile.</p>
+          <p className="text-xs text-ink-3">Added to People as a member. Place them in a home cell from their profile.</p>
         </div>
       )}
 

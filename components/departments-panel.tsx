@@ -20,7 +20,7 @@ export function DepartmentsPanel({ rows, canDelete = false }: { rows: Department
         <SubmitButton className={`${btn} min-h-11`} pendingLabel="Adding…"><Plus size={15} aria-hidden /> Add department</SubmitButton>
       </form>
       {rows.length === 0 ? (
-        <p className="border-t border-line px-4 py-6 text-sm text-ink-3">No departments yet. Add the ones your church has: workers and ministers are set in them from their profile.</p>
+        <p className="border-t border-line px-4 py-6 text-sm text-ink-3">No departments yet. Add the ones your church has: workers and ministers are placed in them.</p>
       ) : (
         <ul className="divide-y divide-line border-t border-line">
           {rows.map((d) => {
