@@ -10,6 +10,12 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-28: Follow-ups status column wording
+- **What changed:** in the flat Follow-ups table, the "Status" column header (and its label on a phone card) now reads "Pastoral Care status" for Pastoral Care members and the Coordinator, and "Virtual cell status" for virtual cell leaders. Wording only; the Admin/Pastor/Minister table is unchanged. No data changes.
+- **Files:** `app/follow-ups/page.tsx`.
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run.
+
 ## 2026-12-28: Reopen a closed follow-up, with a reason
 - **Needs SQL first:** run `supabase/reopen.sql` in the Supabase SQL editor before using Reopen. It creates one table, `follow_up_reopens` (who, when, why), is safe to re-run, and changes no existing rows. Until it is run the app still works (the reopen history just reads as empty), but pressing "Yes, reopen it" shows "Could not save the reopen. Has supabase/reopen.sql been run in Supabase?" and nothing is reopened. The same table is in `schema.sql` for new projects.
 - **What changed:**

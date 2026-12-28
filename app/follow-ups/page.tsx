@@ -144,7 +144,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
           <PagedTable scrollClassName="max-h-[75vh] overflow-auto" label="people" tableClassName="block w-full text-sm md:table" bodyClassName="block divide-y divide-line md:table-row-group"
             head={<thead className="sticky top-0 z-10 hidden border-b border-line bg-surface md:table-header-group"><tr>
               <th className={th}>Person</th><th className={th}>Stage</th><th className={th}>Integrated</th><th className={th}>{pcMode ? "Virtual cell" : "Pastoral Care"}</th>
-              <th className={th}>Status</th><th className={th}>Last contact</th><th className={th}>Actions</th>
+              <th className={th}>{pcMode ? "Pastoral Care status" : "Virtual cell status"}</th><th className={th}>Last contact</th><th className={th}>Actions</th>
             </tr></thead>}
             rows={sorted.map((r) => {
               // The follow-up this user works on: a Pastoral Care member's Pastoral Care one, a leader's own (the one in this tab first).
@@ -167,7 +167,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                       ? (r.cell[0] ? <><div className="text-sm font-medium text-ink">{r.cell[0].label}</div><div className="text-ink-3">{r.cell[0].responsible ?? "No leader set"}</div></> : <span className="text-ink-3">No virtual cell</span>)
                       : m.pastoralStatusBy.get(r.person.id)}
                   </td>
-                  <td className={c}>{lb("Status")}
+                  <td className={c}>{lb(pcMode ? "Pastoral Care status" : "Virtual cell status")}
                     {f ? <span className="inline-flex flex-wrap items-center gap-1.5"><StatusPill status={f.status} />{f.overdue && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>}<ReopenedTag reopens={f.reopens} /></span> : <span className="text-xs text-ink-3">–</span>}
                   </td>
                   <td className={`${c} text-xs text-ink-2`}>{lb("Last contact")}
