@@ -111,7 +111,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                       {f.unassigned
                         ? <p className="text-xs text-amber-800">{canAssign ? `Choose a ${f.touchpoint === "pastoral_care" ? "Pastoral Care member" : f.touchpoint === "cell" ? "virtual cell" : "homogeneous group"} on the right first.` : "Waiting to be assigned."}</p>
                         : scope.canActOnFollowUp(followUpScope(f))
-                          ? <FollowUpActions id={f.id} status={f.status} who={p.full_name} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
+                          ? <FollowUpActions id={f.id} status={f.status} who={p.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
                           : <p className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}.</p>}
                     </div>
                   </li>

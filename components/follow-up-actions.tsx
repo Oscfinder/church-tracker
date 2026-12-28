@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { CircleCheck, Home, MessageCircle, MessageSquare, Phone, X } from "lucide-react";
 import { closeFollowUp, logContact, logMissedContact } from "@/lib/actions";
 import { btnGhost, field } from "@/components/ui";
-import type { ContactMethod, FollowUpStatus } from "@/lib/types";
+import type { ContactMethod, FollowUpStatus, Touchpoint } from "@/lib/types";
 import { Spinner } from "@/components/spinner";
 
 const METHODS: { v: ContactMethod; l: string; Icon: typeof Phone }[] = [
@@ -72,27 +72,58 @@ function LogDialog({ id, who, onClose, onSave }: { id: string; who?: string; onC
   );
 }
 
+const KIND_LABEL: Record<Touchpoint, string> = { pastoral_care: "Pastoral Care", cell: "Virtual cell", homogeneous: "Homogeneous group", fellowship: "Fellowship" };
+
+/** "Close this follow-up?": nothing is saved until "Yes, close it". Cancel, Escape and a click outside only dismiss it. Mounted only while open. */
+function CloseDialog({ who, kind, onClose, onConfirm }: { who?: string; kind?: Touchpoint; onClose: () => void; onConfirm: () => Promise<void> }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [pending, start] = useTransition();
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const confirm = () => { if (pending) return; start(async () => { await onConfirm(); onClose(); }); };
+  return (
+    <dialog ref={ref} onClose={onClose}
+      onCancel={(e) => { if (pending) e.preventDefault(); }}
+      onClick={(e) => { if (e.target === ref.current && !pending) ref.current?.close(); }}
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40">
+      <div className="space-y-4 p-5 text-left">
+        <h2 className="text-base font-semibold text-ink">Close this follow-up?</h2>
+        <p className="text-sm text-ink-2">
+          {who ?? "This person"}{kind ? ` - ${KIND_LABEL[kind]}` : ""}. Closing does not change their stage or whether they are Integrated.
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btnGhost} disabled={pending} onClick={() => ref.current?.close()}>Cancel</button>
+          <button type="button" onClick={confirm} disabled={pending} aria-busy={pending}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
+            {pending ? <><Spinner /> Closing…</> : "Yes, close it"}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 /**
  * Two clear buttons per follow-up: Log contact (opens a small form) and Close. A Pastoral Care follow-up can only be closed after a contact has been
  * logged (the button is greyed out until then; the server checks it too). Closing never changes the person's stage or Integrated badge.
  */
-export function FollowUpActions({ id, status, disabled, who, needsContactToClose, hasContact }: { id: string; status: FollowUpStatus; disabled?: boolean; who?: string; needsContactToClose?: boolean; hasContact?: boolean }) {
+export function FollowUpActions({ id, status, disabled, who, kind, needsContactToClose, hasContact }: { id: string; status: FollowUpStatus; disabled?: boolean; who?: string; kind?: Touchpoint; needsContactToClose?: boolean; hasContact?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const [closing, setClosing] = useState(false);
   if (status === "closed") return <span className="text-xs text-ink-3">Closed</span>;
   const blocked = !!needsContactToClose && !hasContact;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <button type="button" disabled={disabled || pending} onClick={() => setOpen(true)}
+      <button type="button" disabled={disabled} onClick={() => setOpen(true)}
         className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
         <Phone size={12} aria-hidden /> Log contact
       </button>
-      <button type="button" disabled={disabled || pending || blocked} title={blocked ? "Log a contact first" : "Close this follow-up"}
-        onClick={() => start(async () => { await closeFollowUp(id); })}
+      <button type="button" disabled={disabled || blocked} title={blocked ? "Log a contact first" : "Close this follow-up"}
+        onClick={() => setClosing(true)}
         className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-background disabled:cursor-not-allowed disabled:opacity-50">
-        {pending ? <Spinner size={12} /> : <CircleCheck size={12} aria-hidden />} {pending ? "Saving…" : "Close"}
+        <CircleCheck size={12} aria-hidden /> Close
       </button>
       {open && <LogDialog id={id} who={who} onClose={() => setOpen(false)} onSave={(m, n) => logContact(id, m, n)} />}
+      {closing && <CloseDialog who={who} kind={kind} onClose={() => setClosing(false)} onConfirm={() => closeFollowUp(id)} />}
     </div>
   );
 }

@@ -177,7 +177,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                     {!f ? null : f.unassigned
                       ? (scope.canAssign ? <Link href={`/people/${r.person.id}`} className={`${btnGhost} !px-3 !py-1 text-xs`}>Assign</Link> : <span className="text-xs text-ink-3">Waiting to be assigned</span>)
                       : scope.canActOnFollowUp(followUpScope(f))
-                        ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
+                        ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
                         : f.status !== "closed" && <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
                   </td>
                 </tr>
@@ -237,7 +237,7 @@ function FollowUpCell({ f, kind, want, tab, m, scope }: { f: FollowUpView | null
               : <>Not contacted yet · waiting {f.ageDays}d</>}
           </div>
           {scope.canActOnFollowUp(followUpScope(f))
-            ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
+            ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
             : f.status !== "closed" && <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
         </>
       )}

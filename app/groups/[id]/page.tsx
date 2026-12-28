@@ -93,7 +93,7 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
                     </td>
                     <td className={`${td} num ${f.overdue ? "font-semibold text-red-700" : "text-ink-2"}`}>{f.status === "contacted" ? <>{f.sinceContact}d since contact</> : <>{f.ageDays}d <span className="text-xs font-normal text-ink-3">({fmtShort(f.clockStart ?? f.created_at)})</span></>}</td>
                     <td className={td}><StatusPill status={f.status} /></td>
-                    <td className={td}><FollowUpActions id={f.id} status={f.status} who={f.person.full_name} /></td>
+                    <td className={td}><FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} /></td>
                   </tr>
                 ))} />
           </div>
