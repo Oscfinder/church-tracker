@@ -46,6 +46,7 @@ export function BirthdayFields({ prefix, value }: { prefix: string; value?: Birt
  * The First Timers Form questions, in the order of the paper form: branch, age group (with the birthday), occupation,
  * how they heard about us, born again, and the four decisions. All optional.
  */
+/** Adding a first timer (no `value`) starts the Branch as "Satellite"; editing someone shows what is saved, even if empty. */
 export function FirstTimerFields({ prefix, value }: { prefix: string; value?: Partial<FirstTimerDetails> & Partial<Birthday> }) {
   const initialHow = value?.how_heard ?? "";
   const [how, setHow] = useState<string>(initialHow);
@@ -63,7 +64,7 @@ export function FirstTimerFields({ prefix, value }: { prefix: string; value?: Pa
   return (
     <div className="space-y-3">
       <div><label className={LABEL} htmlFor={`${prefix}_branch`}>Branch (the TCN branch you attended)</label>
-        <input id={`${prefix}_branch`} name="branch" type="text" defaultValue={value?.branch ?? ""} className={field} /></div>
+        <input id={`${prefix}_branch`} name="branch" type="text" defaultValue={value ? value.branch ?? "" : "Satellite"} className={field} /></div>
       <div><label className={LABEL} htmlFor={`${prefix}_age_group`}>Age group</label>
         <select id={`${prefix}_age_group`} name="age_group" defaultValue={value?.age_group ?? ""} className={field}>
           <option value="">Not given</option>
