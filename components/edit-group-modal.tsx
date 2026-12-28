@@ -5,8 +5,8 @@ import { Pencil, X } from "lucide-react";
 import { editGroup } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
 import { SubmitButton } from "@/components/spinner";
-import { LEADER_GROUPS, type Leader } from "@/components/add-group-modal";
-import { withUnits } from "@/lib/leader-label";
+import type { Leader } from "@/components/add-group-modal";
+import { LeaderPicker } from "@/components/leader-picker";
 
 export type EditableGroup = { id: string; name: string; kind: "cell" | "home_cell" | "homogeneous" | "fellowship"; leader_name: string | null };
 
@@ -48,14 +48,7 @@ export function EditGroupModal({ group, leaders, compact }: { group: EditableGro
             <input id={id("name")} name="name" type="text" required defaultValue={group.name} readOnly={group.kind === "fellowship"} className={`${field} ${group.kind === "fellowship" ? "bg-background text-ink-3" : ""}`} />
             {group.kind === "fellowship" && <p className="mt-1 text-xs text-ink-3">Fellowship names are fixed. Its members come from gender and marital status.</p>}</div>
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor={id("leader")}>Leader</label>
-            <select id={id("leader")} name="leader_id" defaultValue={startValue} className={field}>
-              <option value="">No leader</option>
-              {startValue === KEEP && <option value={KEEP}>{group.leader_name} (current)</option>}
-              {LEADER_GROUPS.map((g) => {
-                const list = leaders.filter((l) => l.stage === g.stage);
-                return list.length ? <optgroup key={g.stage} label={g.label}>{list.map((l) => <option key={l.id} value={l.id}>{withUnits(l.name, l.units)}</option>)}</optgroup> : null;
-              })}
-            </select></div>
+            <LeaderPicker id={id("leader")} leaders={leaders} defaultValue={startValue} keepName={startValue === KEEP ? group.leader_name : null} /></div>
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>

@@ -5,7 +5,7 @@ import { Plus, X } from "lucide-react";
 import { createGroup } from "@/lib/actions";
 import { btn, btnGhost, field } from "@/components/ui";
 import { SubmitButton } from "@/components/spinner";
-import { withUnits } from "@/lib/leader-label";
+import { LeaderPicker } from "@/components/leader-picker";
 
 const KINDS = [
   { v: "cell", l: "Virtual cell", hint: "For newcomers. Holds up to 5 people." },
@@ -52,13 +52,7 @@ export function AddGroupModal({ leaders, kind }: { leaders: Leader[]; kind: (typ
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="g_name">Name</label>
             <input id="g_name" name="name" type="text" required placeholder={kind === "cell" ? "e.g. Cell 13" : kind === "home_cell" ? "e.g. Home Cell 7" : "e.g. Ascent"} className={field} /></div>
           <div><label className="mb-1 block text-xs font-medium text-ink-3" htmlFor="g_leader">Leader (optional)</label>
-            <select id="g_leader" name="leader_id" defaultValue="" className={field}>
-              <option value="">No leader yet</option>
-              {LEADER_GROUPS.map((g) => {
-                const list = leaders.filter((l) => l.stage === g.stage);
-                return list.length ? <optgroup key={g.stage} label={g.label}>{list.map((l) => <option key={l.id} value={l.id}>{withUnits(l.name, l.units)}</option>)}</optgroup> : null;
-              })}
-            </select></div>
+            <LeaderPicker id="g_leader" leaders={leaders} /></div>
 
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" className={btnGhost} onClick={close}>Cancel</button>

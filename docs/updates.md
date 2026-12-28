@@ -10,6 +10,13 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-28: Searchable Leader picker
+- **What changed:** the Leader dropdown in Add and Edit for a virtual cell, home cell, homogeneous group or fellowship is now a searchable picker. A search box at the top filters by name as you type. "No leader" is at the top. Below it, two sections: "Not leading anything yet", then "Already leading", each sorted A to Z. Each person's name is plain text, and the group they already lead is small grey text under it ("Leads PCC-Obasi", several are comma separated), no dash. A person who already leads something can still be chosen. Arrow keys move, Enter chooses, Escape closes the list (without closing the dialog). The list is as wide as the field, so on a phone it is the full width of the form. It saves exactly as the old dropdown did (same field, same server action). When a group's leader is a name that is not a person on record, that name shows as the current choice, as before. No data changes.
+- **Files:** `components/leader-picker.tsx` (new), `components/add-group-modal.tsx`, `components/edit-group-modal.tsx`.
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run (typing, keyboard, mouse choice, the list inside the dialog on a laptop and a phone, the form reset when the dialog closes, saving a leader).
+- **Judgement calls:** the old Pastors / Ministers / Workers / Members headings are replaced by the two sections you asked for. While you search, "No leader" stays visible at the top. On a phone the list opens under the field at full form width, not as a separate full-screen sheet.
+
 ## 2026-12-28: Follow-ups status column wording
 - **What changed:** in the flat Follow-ups table, the "Status" column header (and its label on a phone card) now reads "Pastoral Care status" for Pastoral Care members and the Coordinator, and "Virtual cell status" for virtual cell leaders. Wording only; the Admin/Pastor/Minister table is unchanged. No data changes.
 - **Files:** `app/follow-ups/page.tsx`.
