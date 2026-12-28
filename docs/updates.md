@@ -10,6 +10,13 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-28: Filters on the Users Logins tab
+- **What changed:** above the Logins table there is now a Role dropdown (All roles, Admin, Pastor, Minister, Pastoral Care Coordinator, Pastoral Care member, Virtual cell leader) and a search box for name or email. Both are kept in the address (`?role=minister&q=...`). "Clear filters" shows only while a filter is active. A line shows "Showing 3 of 10", and "No logins match these filters." appears when none match. On a phone the filters stack above the cards. The paged table, spinners, row action buttons and the Admin-only rules are unchanged; a small fixed spinner spot (no text) is at the end of the filter row. No data changes, no SQL.
+- **Files:** `app/users/page.tsx`, `components/login-filters.tsx` (new).
+- **Tested:** typecheck, lint and production build pass.
+- **Not tested:** no browser run (filter behaviour, URL memory, the empty message, phone stacking).
+- **Judgement calls:** the row actions are the icon buttons built earlier, not a dropdown menu; left as they are. Clicking the Logins tab clears the filters.
+
 ## 2026-12-27: Follow-ups filter row no longer shifts while loading
 - **What changed:** the "Loading…" text and spinner used to appear at the start of the filter row and push the buttons sideways. The row now has a fixed 20px spot at its right end that is always there; while loading it shows only a small spinner icon, no text. Nothing else changed. No data changes.
 - **Files:** `components/follow-up-filters.tsx`.

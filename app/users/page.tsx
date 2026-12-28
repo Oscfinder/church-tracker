@@ -7,6 +7,7 @@ import { recentEmails, type EmailLogRow } from "@/lib/notices";
 import { ActiveToggle, CreateLoginModal, ResetPasswordModal, RoleChanger } from "@/components/users-admin";
 import { Card, Empty, PageHeader, th } from "@/components/ui";
 import { StructureTabs } from "@/components/structure-tabs";
+import { LoginFilters } from "@/components/login-filters";
 import { EmailLogFilters } from "@/components/email-log-filters";
 import { PagedTable } from "@/components/paged-table";
 import { DeleteButton } from "@/components/delete-button";
@@ -33,7 +34,7 @@ const EMAIL_REASON: Record<string, string> = {
 
 const EMAIL_CAP = 500;
 
-export default async function Users({ searchParams }: { searchParams: Promise<{ tab?: string; type?: string; status?: string; q?: string }> }) {
+export default async function Users({ searchParams }: { searchParams: Promise<{ tab?: string; type?: string; status?: string; q?: string; role?: string }> }) {
   const sp = await searchParams;
   const me = await requireFullAccess(); // admin, pastor and minister only
 
@@ -59,6 +60,11 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const q = (sp.q ?? "").trim().toLowerCase();
   const shownEmails = emails.filter((e) => (!type || e.type === type) && (!status || e.status === status)
     && (!q || (e.to_email ?? "").toLowerCase().includes(q) || (e.recipient_name ?? "").toLowerCase().includes(q)));
+  // Logins filters (the Role dropdown and a search for name or email), kept in the address.
+  const role = sp.role && sp.role in ROLE_LABEL ? sp.role : "";
+  const loginQ = tab === "logins" ? (sp.q ?? "").trim() : "";
+  const shownLogins = logins.filter((u) => (!role || u.role === role)
+    && (!loginQ || u.name.toLowerCase().includes(loginQ.toLowerCase()) || (u.email ?? "").toLowerCase().includes(loginQ.toLowerCase())));
   const emailsNarrowed = !!(type || status || q);
 
   // The Logins table is built to fit a laptop without sideways scrolling: Name and Email wrap, the actions are icon buttons, and on a phone each row is a card.
@@ -82,12 +88,15 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       {tab === "logins" ? (problem ? (
         <Card><p role="alert" className="text-sm text-red-800">{problem}</p></Card>
       ) : (
+        <>
+        {logins.length > 0 && <LoginFilters params={{ role, q: loginQ }} roles={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />}
+        {logins.length > 0 && <p className="mb-3 text-sm text-ink-3">Showing <span className="font-medium text-ink-2">{shownLogins.length}</span> of {logins.length}</p>}
         <Card className="!p-0">
-          {logins.length === 0 ? <Empty>No logins yet.</Empty> : (
+          {logins.length === 0 ? <Empty>No logins yet.</Empty> : shownLogins.length === 0 ? <Empty>No logins match these filters.</Empty> : (
             <PagedTable label="logins" tableClassName="block w-full text-sm md:table" bodyClassName="block divide-y divide-line md:table-row-group"
               head={<thead className="hidden border-b border-line md:table-header-group"><tr>
                 <th className={th}>S/N</th><th className={th}>Name</th><th className={th}>Email</th><th className={th}>Role</th><th className={th}>Status</th><th className={th}>Last login</th><th className={th}>Actions</th>
-              </tr></thead>} rows={logins.map((u, i) => (
+              </tr></thead>} rows={shownLogins.map((u, i) => (
                 <tr key={u.id} className={`block py-2 hover:bg-background/60 md:table-row md:py-0 ${u.active ? "" : "bg-stone-50"}`}>
                   <td className={`hidden w-12 px-4 py-3 align-middle text-ink-3 num md:table-cell`}>{i + 1}</td>
                   <td className={`${cellCls} min-w-0 md:max-w-[12rem]`}>
@@ -116,6 +125,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
               ))} />
           )}
         </Card>
+        </>
       )) : (
         <>
           <EmailLogFilters params={{ type, status, q: sp.q ?? "" }}
