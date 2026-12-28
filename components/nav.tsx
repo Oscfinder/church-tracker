@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { KeyRound } from "lucide-react";
+import { isPublicPath } from "@/lib/public-paths";
 import { Brand } from "@/components/brand";
 import { LogoutButton } from "@/components/logout-button";
 import { BottomBar } from "@/components/bottom-bar";
@@ -16,6 +17,7 @@ export type { NavUser };
  */
 export function Nav({ user }: { user: NavUser }) {
   const path = usePathname();
+  if (isPublicPath(path)) return null; // never on the sign-in pages, even from a stale cached screen
   const links = user.locked ? [] : navLinks(user); // on a temporary password: no pages until a new one is chosen
   return (
     <>

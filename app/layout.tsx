@@ -3,7 +3,10 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Nav } from "@/components/nav";
-import { ROLE_LABEL, getCurrentUser, getScope } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { ROLE_LABEL, getCurrentUser, getScope, homeFor } from "@/lib/auth";
+import { isPublicPath } from "@/lib/public-paths";
 import type { NavKind } from "@/components/nav-items";
 import { loadModel } from "@/lib/db";
 import { openItems } from "@/lib/missed-service";
@@ -22,7 +25,11 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Only for the sidebar. The layout is not a security check (it does not re-run on every navigation): pages and actions check again.
-  const user = await getCurrentUser();
+  const rawUser = await getCurrentUser();
+  // The sign-in pages are always the plain centered layout: no sidebar, no name. Someone already signed in is sent to their landing page.
+  const onPublic = isPublicPath((await headers()).get("x-pathname"));
+  if (rawUser && onPublic) redirect(homeFor(rawUser.role));
+  const user = onPublic ? null : rawUser;
   const scope = user ? await getScope() : null;
   const showBar = !!user && !!scope && !user.mustChangePassword; // the login page and the forced change-password page have no bar
   // The red badges: this user's overdue follow-ups plus their overdue missed-service items (a leader: only their own groups and virtual cells),

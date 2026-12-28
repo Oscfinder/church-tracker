@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser, homeFor } from "@/lib/auth";
 import { checkResetToken } from "@/lib/password-reset";
 import { ResetPasswordForm } from "@/components/reset-password-form";
 
@@ -6,6 +8,8 @@ export const metadata = { title: "Choose a new password | Church Growth Tracker"
 
 // Public: it is in the proxy's public list. The link's token is checked here and again when the form is sent.
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  const user = await getCurrentUser();
+  if (user) redirect(homeFor(user.role)); // already signed in
   const { token = "" } = await searchParams;
   const valid = await checkResetToken(token);
 

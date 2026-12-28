@@ -10,6 +10,17 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-28: Sign-in pages never show the sidebar, and redirect signed-in people
+- **What happened:** with a signed-in session, /login could show the sign-in form next to the sidebar and the signed-in person's name (for example after the browser Back button, when the page part comes from the browser's cache but the sidebar is drawn fresh).
+- **What changed:**
+  - **Redirect:** a signed-in person opening /login, /forgot-password or /reset-password is sent to their landing page (My to-do, or the Dashboard for full access). /login already did this on a fresh load; /forgot-password and /reset-password now do too, and the layout does it as well, so it holds on every route.
+  - **Plain layout:** those three pages never get the sidebar or the user's name: the layout leaves them out on those paths, and the sidebar itself renders nothing on them even from a stale cached screen. The proxy passes the path to the layout in an `x-pathname` header; the list of these pages is now in one place (`lib/public-paths.ts`).
+  - No data changes, no SQL.
+- **Files:** `lib/public-paths.ts` (new), `proxy.ts`, `app/layout.tsx`, `components/nav.tsx`, `app/forgot-password/page.tsx`, `app/reset-password/page.tsx`.
+- **Tested:** typecheck, lint and production build pass. On a production build with no session: /login, /forgot-password and /reset-password return 200 with no sidebar, and a protected page still redirects to /login.
+- **Not tested:** the signed-in case (redirect to the landing page, no sidebar on a Back-button stale screen) was not run, as it needs a real login; no browser run.
+- **Judgement calls:** a deactivated or removed user with a leftover session is not redirected (they have no active account), so there is no redirect loop. The proxy does not do the redirect itself because it does not know the role.
+
 ## 2026-12-28: Searchable Leader picker
 - **What changed:** the Leader dropdown in Add and Edit for a virtual cell, home cell, homogeneous group or fellowship is now a searchable picker. A search box at the top filters by name as you type. "No leader" is at the top. Below it, two sections: "Not leading anything yet", then "Already leading", each sorted A to Z. Each person's name is plain text, and the group they already lead is small grey text under it ("Leads PCC-Obasi", several are comma separated), no dash. A person who already leads something can still be chosen. Arrow keys move, Enter chooses, Escape closes the list (without closing the dialog). The list is as wide as the field, so on a phone it is the full width of the form. It saves exactly as the old dropdown did (same field, same server action). When a group's leader is a name that is not a person on record, that name shows as the current choice, as before. No data changes.
 - **Files:** `components/leader-picker.tsx` (new), `components/add-group-modal.tsx`, `components/edit-group-modal.tsx`.
