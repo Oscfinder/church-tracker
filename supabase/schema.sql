@@ -231,6 +231,17 @@ create table if not exists attendance_reopens (
 create index if not exists attendance_reopens_submission_idx on attendance_reopens(submission_id);
 create index if not exists attendance_reopens_service_idx on attendance_reopens(service_id, cell_id);
 
+-- Reopening a closed follow-up (with a required reason): one row per reopen. (supabase/reopen.sql is this block on its own.)
+create table if not exists follow_up_reopens (
+  id uuid primary key default gen_random_uuid(),
+  follow_up_id uuid not null references follow_ups(id) on delete cascade,
+  reopened_by uuid references app_users(id) on delete set null,
+  reopened_by_name text not null,
+  reopened_at timestamptz not null default now(),
+  reason text not null
+);
+create index if not exists follow_up_reopens_follow_up_idx on follow_up_reopens(follow_up_id);
+
 -- Missed service: a first, second or third timer in a virtual cell who was not marked present at a service whose cell attendance was
 -- submitted. The items themselves are worked out from attendance and the submissions (nothing is stored until someone logs a contact).
 -- A contact belongs to an item = (person, the first service of the run of missed services). logged_by is the login that logged it.
@@ -495,7 +506,7 @@ declare t text;
 begin
   foreach t in array array[
     'departments','groups','people','services','attendance','follow_ups','contact_logs','role_history',
-    'app_users','email_log','password_resets','attendance_submissions','attendance_reopens','missed_service_contacts','integration_log','audit_log'
+    'app_users','email_log','password_resets','attendance_submissions','attendance_reopens','follow_up_reopens','missed_service_contacts','integration_log','audit_log'
   ] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists "open_access" on %I', t);

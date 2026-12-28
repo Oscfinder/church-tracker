@@ -14,6 +14,8 @@ import { unitsText, withUnits } from "@/lib/leader-label";
 import { Card, ClosedNotIntegratedBadge, Empty, PageHeader, PersonLink, StageBadge, StatusPill, btnGhost, th } from "@/components/ui";
 import { IntegratedLine } from "@/components/integrated-line";
 import type { Scope } from "@/lib/scope";
+import { reopenRule } from "@/lib/reopen";
+import { ReopenedTag } from "@/components/reopened-tag";
 import { PagedTable } from "@/components/paged-table";
 
 // leader, q, group and integrated are filters; tab picks the stage. status/touchpoint links from before still land somewhere sensible.
@@ -37,7 +39,7 @@ type PersonRow = { person: FollowUpView["person"]; pc: FollowUpView | null; cell
 export default async function FollowUps({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   // Full access, or a leader of a virtual cell, homogeneous group or fellowship (others are sent to /my-people).
-  const { scope } = await requireFollowUpAccess();
+  const { scope, user } = await requireFollowUpAccess();
   const m = await loadModel();
   // Full access sees everything. A leader sees the follow-ups of the groups they lead; a Pastoral Care member only the Pastoral Care follow-ups of the people assigned
   // to them; the Coordinator every Pastoral Care follow-up. (Checked here on the server, not only in the menu.)
@@ -114,7 +116,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
 
   const flat = !scope.full; // Pastoral Care members, the Coordinator and leaders get one flat table; full access keeps the Person | Pastoral Care | Virtual cell layout
   const pcMode = flat && showPC && !showCell;
-  const cell = (f: FollowUpView | null, kind: "pc" | "cell") => <FollowUpCell f={f} kind={kind} want={want} tab={tab} m={m} scope={scope} />;
+  const cell = (f: FollowUpView | null, kind: "pc" | "cell") => <FollowUpCell f={f} kind={kind} want={want} tab={tab} m={m} scope={scope} user={user} />;
   const label = "mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-3 md:hidden";
   const colCls = "block px-4 py-3 align-top md:table-cell";
 
@@ -166,7 +168,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                       : m.pastoralStatusBy.get(r.person.id)}
                   </td>
                   <td className={c}>{lb("Status")}
-                    {f ? <span className="inline-flex flex-wrap items-center gap-1.5"><StatusPill status={f.status} />{f.overdue && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>}</span> : <span className="text-xs text-ink-3">–</span>}
+                    {f ? <span className="inline-flex flex-wrap items-center gap-1.5"><StatusPill status={f.status} />{f.overdue && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>}<ReopenedTag reopens={f.reopens} /></span> : <span className="text-xs text-ink-3">–</span>}
                   </td>
                   <td className={`${c} text-xs text-ink-2`}>{lb("Last contact")}
                     {!f ? "–" : f.status === "closed" ? <>Closed {f.closedAt ? fmtShort(f.closedAt) : ""}{f.autoClosed ? " (6 months)" : ""}</>
@@ -176,9 +178,9 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                   <td className={c}>{lb("Actions")}
                     {!f ? null : f.unassigned
                       ? (scope.canAssign ? <Link href={`/people/${r.person.id}`} className={`${btnGhost} !px-3 !py-1 text-xs`}>Assign</Link> : <span className="text-xs text-ink-3">Waiting to be assigned</span>)
-                      : scope.canActOnFollowUp(followUpScope(f))
-                        ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
-                        : f.status !== "closed" && <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
+                      : (scope.canActOnFollowUp(followUpScope(f)) || f.status === "closed")
+                        ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} reopen={reopenRule(user, f)} />
+                        : <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
                   </td>
                 </tr>
               );
@@ -210,7 +212,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
 }
 
 /** One follow-up inside a person's row: who is responsible, the status chip (with a small red Overdue tag), the last contact, and its own Log contact and Close. */
-function FollowUpCell({ f, kind, want, tab, m, scope }: { f: FollowUpView | null; kind: "pc" | "cell"; want: FollowUpStatus; tab: Tab; m: Model; scope: Scope }) {
+function FollowUpCell({ f, kind, want, tab, m, scope, user }: { f: FollowUpView | null; kind: "pc" | "cell"; want: FollowUpStatus; tab: Tab; m: Model; scope: Scope; user: { id: string; role: string } }) {
   if (!f) return <span className="text-xs text-ink-3">{kind === "pc" ? "No Pastoral Care follow-up" : "No virtual cell follow-up"}</span>;
   const dim = tab !== "missed" && f.status !== want; // a follow-up that is not what this tab shows stays visible, dimmed, with its own status
   const last = f.logs[0]; // newest first
@@ -230,15 +232,16 @@ function FollowUpCell({ f, kind, want, tab, m, scope }: { f: FollowUpView | null
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusPill status={f.status} />
             {f.overdue && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Overdue</span>}
+            <ReopenedTag reopens={f.reopens} />
           </div>
           <div className="text-xs text-ink-3">
             {f.status === "closed" ? <>Closed {f.closedAt ? fmtShort(f.closedAt) : ""}{f.autoClosed ? " (after 6 months)" : ""}</>
               : last ? <>{METHOD_LABEL[last.method]} {fmtShort(last.created_at)}{since !== null ? ` · ${since}d ago` : ""}{f.logs.length > 1 ? ` · ${f.logs.length} contacts` : ""}</>
               : <>Not contacted yet · waiting {f.ageDays}d</>}
           </div>
-          {scope.canActOnFollowUp(followUpScope(f))
-            ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
-            : f.status !== "closed" && <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
+          {(scope.canActOnFollowUp(followUpScope(f)) || f.status === "closed")
+            ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} reopen={reopenRule(user, f)} />
+            : <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
         </>
       )}
     </div>

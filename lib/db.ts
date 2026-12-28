@@ -51,6 +51,11 @@ async function loginPersonIds(): Promise<string[]> {
   }
 }
 
+/** A table added later: until its SQL has been run it reads as empty instead of breaking every page. */
+async function fetchOptional<T>(table: TableName): Promise<T[]> {
+  try { return await fetchAll<T>(table); } catch { return []; }
+}
+
 export async function loadSnapshot(): Promise<Snapshot> {
   const [people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts] = await Promise.all([
     fetchAll("people"), fetchAll("groups"), fetchAll("departments"), fetchAll("services"),
@@ -58,7 +63,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
     fetchAll("attendance_submissions"), fetchAll("attendance_reopens"), fetchAll("missed_service_contacts"),
   ]);
   const admins = await adminPersonIds();
-  return { people: admins.size ? people.filter((p) => !admins.has((p as { id: string }).id)) : people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts, login_person_ids: await loginPersonIds() } as Snapshot;
+  return { people: admins.size ? people.filter((p) => !admins.has((p as { id: string }).id)) : people, groups, departments, services, attendance, follow_ups, contact_logs, role_history, attendance_submissions, attendance_reopens, missed_service_contacts, follow_up_reopens: await fetchOptional("follow_up_reopens"), login_person_ids: await loginPersonIds() } as Snapshot;
 }
 
 /** One computed model per request. */

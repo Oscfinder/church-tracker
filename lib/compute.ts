@@ -1,5 +1,6 @@
 import type {
   ContactLog, Department, FollowUp, FollowUpStatus, Group, Person, Role, RoleHistory, Service, Snapshot, Touchpoint,
+  FollowUpReopen,
 } from "./types";
 import { addDays, addMonths, diffDays, fmtShort } from "./dates";
 import { isOverdueAt } from "./followup-rules";
@@ -75,6 +76,10 @@ export type FollowUpView = Omit<FollowUp, "status"> & {
   /** When it closed: the day someone closed it, or the end of the 6 months. null while open. */
   closedAt: string | null;
   autoClosed: boolean; // closed by the 6 months, not by a person
+  /** A virtual cell follow-up whose 6 months are over: it cannot be reopened (it would close again straight away). */
+  pastWindow: boolean;
+  /** Every time it was reopened, newest first. */
+  reopens: FollowUpReopen[];
   person: PersonView; group: Group | null; label: string; ageDays: number;
   /** The day the waiting started (see isOverdueAt); null while nobody is assigned. */
   clockStart: string | null;
@@ -143,6 +148,9 @@ export function buildModel(s: Snapshot, today: string) {
   const logsByFu = new Map<string, ContactLog[]>();
   for (const l of s.contact_logs) (logsByFu.get(l.follow_up_id) ?? logsByFu.set(l.follow_up_id, []).get(l.follow_up_id)!).push(l);
 
+  const reopensByFu = new Map<string, FollowUpReopen[]>();
+  for (const r of s.follow_up_reopens ?? []) (reopensByFu.get(r.follow_up_id) ?? reopensByFu.set(r.follow_up_id, []).get(r.follow_up_id)!).push(r);
+
   const followUps: FollowUpView[] = s.follow_ups.flatMap((f) => {
     const person = personById.get(f.person_id);
     if (!person) return [];
@@ -165,6 +173,8 @@ export function buildModel(s: Snapshot, today: string) {
     const closedAt = stored === "closed" ? (f.closed_at ?? f.integrated_at ?? null) : autoClosed ? autoDate : null;
     return [{
       ...f, status, closedAt, autoClosed, person, group, label, ageDays, clockStart, unassigned, logs,
+      pastWindow: !!autoDate && autoDate <= today,
+      reopens: (reopensByFu.get(f.id) ?? []).sort((a, b) => b.reopened_at.localeCompare(a.reopened_at)),
       responsible: f.touchpoint === "pastoral_care" ? person.pastoralCare?.name ?? null : group?.leader_name ?? null,
       sinceContact: logs[0] ? Math.max(0, diffDays(today, logs[0].created_at)) : null,
       overdue: isOverdueAt({ status, created_at: f.created_at, clockStart, closedAt, unassigned, logs }, today),

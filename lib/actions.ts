@@ -14,6 +14,8 @@ import { isLockedForLeaders, loadActiveSubmissions } from "./attendance-lock";
 import { addMonths, todayISO } from "./dates";
 import { birthdayColumns, makeFullName, readBirthday, readFirstTimerDetails, tidyName, toMarital } from "./person-info";
 import type { FormState } from "./auth-types";
+import { reopenReasonError, reopenRule } from "./reopen";
+import type { FollowUp } from "./types";
 import type { AttendanceSubmission, ContactMethod, Group, HistoryRole, IntegrationVia, Role } from "./types";
 
 const refresh = () => revalidatePath("/", "layout");
@@ -318,6 +320,30 @@ export async function closeFollowUp(followUpId: string) {
   }
   check(await db.from("follow_ups").update({ status: "closed", closed_at: new Date().toISOString(), closed_by: auth.user.id }).eq("id", followUpId));
   refresh();
+}
+
+/**
+ * Reopen a closed follow-up (back to In progress), with a required reason. Contacts are kept, and the person's stage and Integrated status are untouched.
+ * Admin, Pastor, Minister, the Coordinator (Pastoral Care only) and the person who closed it. A virtual cell follow-up past its 6 months cannot be reopened.
+ * Every reopen is written to follow_up_reopens (who, when, why) before the status changes.
+ */
+export async function reopenFollowUp(followUpId: string, reason: string): Promise<{ error?: string }> {
+  const user = await requireUser();
+  const bad = reopenReasonError(String(reason ?? ""));
+  if (bad) return { error: bad };
+  const db = getDb();
+  const fu = check(await db.from("follow_ups").select("*").eq("id", followUpId).maybeSingle()) as FollowUp | null;
+  if (!fu) return { error: "This follow-up no longer exists." };
+  if (fu.status !== "closed" && fu.status !== "integrated") return { error: "This follow-up is not closed." };
+  const person = check(await db.from("people").select("*").eq("id", fu.person_id).maybeSingle()) as { virtual_cell_assigned_at: string | null } | null;
+  const autoDate = fu.touchpoint === "cell" && person?.virtual_cell_assigned_at ? addMonths(person.virtual_cell_assigned_at.slice(0, 10), CELL_FOLLOW_UP_MONTHS) : null;
+  const rule = reopenRule(user, { touchpoint: fu.touchpoint, status: "closed", autoClosed: false, pastWindow: !!autoDate && autoDate <= todayISO(), closed_by: fu.closed_by });
+  if (!rule.can) return { error: rule.note ?? "You cannot reopen this follow-up." };
+  const ins = await db.from("follow_up_reopens").insert({ follow_up_id: followUpId, reopened_by: user.id, reopened_by_name: user.name, reason: String(reason).trim() });
+  if (ins.error) return { error: "Could not save the reopen. Has supabase/reopen.sql been run in Supabase?" };
+  check(await db.from("follow_ups").update({ status: "contacted", closed_at: null, closed_by: null, integrated_at: null }).eq("id", followUpId));
+  refresh();
+  return {};
 }
 
 async function syncFollowUp(personId: string, touchpoint: "cell" | "homogeneous", groupId: string | null) {

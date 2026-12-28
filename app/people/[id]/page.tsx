@@ -12,6 +12,8 @@ import { pastoralOptions } from "@/lib/pastoral";
 import type { HistoryRole, IntegrationLog } from "@/lib/types";
 import { UndoIntegratedButton } from "@/components/integration-actions";
 import { FollowUpActions } from "@/components/follow-up-actions";
+import { reopenRule } from "@/lib/reopen";
+import { ReopenedTag } from "@/components/reopened-tag";
 import { RoleForm } from "@/components/role-form";
 import { EditPersonModal } from "@/components/edit-person-modal";
 import { DeleteButton } from "@/components/delete-button";
@@ -98,8 +100,15 @@ export default async function Profile({ params, searchParams }: { params: Promis
                         {f.touchpoint === "cell" && <div className="mt-0.5 text-xs text-ink-2">Pastoral Care: {m.pastoralStatusBy.get(p.id)}</div>}
                         {f.status === "closed" && <div className="mt-0.5 text-xs text-ink-3">{f.autoClosed ? "Closed by itself after 6 months" : "Closed"}{f.closedAt ? ` on ${fmtShort(f.closedAt)}` : ""}</div>}
                       </div>
-                      <StatusPill status={f.status} />
+                      <span className="flex flex-wrap items-center justify-end gap-1.5"><ReopenedTag reopens={f.reopens} /><StatusPill status={f.status} /></span>
                     </div>
+                    {f.reopens.length > 0 && (
+                      <ul className="mt-3 space-y-1 border-l-2 border-violet-200 pl-3 text-xs text-ink-2">
+                        {f.reopens.map((r) => (
+                          <li key={r.id}>Reopened by {r.reopened_by_name} on {fmtShort(r.reopened_at)}: {r.reason}</li>
+                        ))}
+                      </ul>
+                    )}
                     {f.logs.length > 0 && (
                       <ul className="mt-3 space-y-1 border-l-2 border-line pl-3 text-xs text-ink-2">
                         {f.logs.map((l) => (
@@ -110,8 +119,8 @@ export default async function Profile({ params, searchParams }: { params: Promis
                     <div className="mt-3">
                       {f.unassigned
                         ? <p className="text-xs text-amber-800">{canAssign ? `Choose a ${f.touchpoint === "pastoral_care" ? "Pastoral Care member" : f.touchpoint === "cell" ? "virtual cell" : "homogeneous group"} on the right first.` : "Waiting to be assigned."}</p>
-                        : scope.canActOnFollowUp(followUpScope(f))
-                          ? <FollowUpActions id={f.id} status={f.status} who={p.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} />
+                        : (scope.canActOnFollowUp(followUpScope(f)) || f.status === "closed")
+                          ? <FollowUpActions id={f.id} status={f.status} who={p.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} reopen={reopenRule(me, f)} />
                           : <p className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}.</p>}
                     </div>
                   </li>

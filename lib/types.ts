@@ -88,6 +88,8 @@ export type FollowUp = {
   closed_at: string | null;
   closed_by: string | null; // app_users.id
 };
+/** One reopen of a closed follow-up: who, when and why. */
+export type FollowUpReopen = { id: string; follow_up_id: string; reopened_by: string | null; reopened_by_name: string; reopened_at: string; reason: string };
 export type ContactLog = {
   id: string;
   follow_up_id: string;
@@ -134,6 +136,7 @@ export type Snapshot = {
   role_history: RoleHistory[];
   attendance_submissions: AttendanceSubmission[];
   attendance_reopens: AttendanceReopen[];
+  follow_up_reopens?: FollowUpReopen[]; // missing until supabase/reopen.sql has been run
   missed_service_contacts: MissedServiceContact[];
   /** person ids that have a login (Pastor, Minister, Coordinator, Pastoral Care member, leader). Admins are left out of the snapshot altogether. Not a table. */
   login_person_ids?: string[];
