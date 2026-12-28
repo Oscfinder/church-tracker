@@ -93,7 +93,7 @@ function CloseDialog({ who, kind, onClose, onConfirm }: { who?: string; kind?: T
         <div className="flex justify-end gap-2">
           <button type="button" className={btnGhost} disabled={pending} onClick={() => ref.current?.close()}>Cancel</button>
           <button type="button" onClick={confirm} disabled={pending} aria-busy={pending}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50">
             {pending ? <><Spinner /> Closing…</> : "Yes, close it"}
           </button>
         </div>

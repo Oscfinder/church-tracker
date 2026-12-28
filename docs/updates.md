@@ -10,12 +10,13 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
-## 2026-12-28: Close asks first
+## 2026-12-28: Close asks first (button is red)
 - **What changed:** every Close button on a follow-up now opens a dialog first: "Close this follow-up?", "[Name] - [Pastoral Care / Virtual cell]. Closing does not change their stage or whether they are Integrated.", with Cancel and "Yes, close it". Nothing is saved until "Yes, close it". Cancel, the Escape key and a click outside only dismiss it. While saving, the button shows a spinner and cannot be pressed twice (and the dialog cannot be dismissed until it finishes). Close is still greyed out for Pastoral Care until a contact is logged, and the same people can close as before (the server rules are untouched). No data changes.
 - **Where:** all Close buttons come from one component, so this covers the Follow-ups screen, the person profile and the group page. My people and My to-do have no Close button (they link to Follow-ups), so nothing changed there.
 - **Files:** `components/follow-up-actions.tsx`, `app/follow-ups/page.tsx`, `app/people/[id]/page.tsx`, `app/groups/[id]/page.tsx` (pass the kind of follow-up).
 - **Tested:** typecheck, lint and production build pass.
 - **Not tested:** no browser run (the dialog, Escape, click outside, the spinner, a real close).
+- **Colour:** the "Yes, close it" button is red (same red as the delete confirmations).
 - **Judgement calls:** an older homogeneous group or fellowship follow-up shows its own name in the dialog line instead of "Virtual cell".
 
 ## 2026-12-28: Branch prefilled with "Satellite" when adding a first timer
