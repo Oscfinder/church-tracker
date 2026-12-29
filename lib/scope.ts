@@ -1,5 +1,5 @@
 import type { Group } from "./types";
-import { inCellWindow, isMemberStage, type Stage } from "./compute";
+import { inCellWindow } from "./compute";
 import { todayISO } from "./dates";
 import { HOME_CELL_ATTENDANCE_ENABLED } from "./features";
 
@@ -40,7 +40,7 @@ export type Scope = {
   canMarkAttendance: (p: PersonScopeFields) => boolean;
   /** Place this person in a department: full access, or the leader of the virtual cell they are in, when they are a Member (4+ visits, not serving yet). */
   canPlace: (p: { cell_id: string | null; stage: string }) => boolean;
-  /** Set this person's home cell: full access, or the leader of their virtual cell once they are a Member (home cells are for members). */
+  /** Set this person's home cell: full access, or the leader of the virtual cell they are in, at any stage (not only Members). */
   canSetHomeCell: (p: { cell_id: string | null; stage: string }) => boolean;
   /** Set this person's Fellowship, or tick "added to the group chat": full access, or the leader of their virtual cell. */
   canManageOwnCellPerson: (p: { cell_id: string | null }) => boolean;
@@ -87,7 +87,7 @@ export function buildScope(allGroups: Group[], full: boolean, pastoral: Pastoral
     // A virtual cell leader checks in everyone in the cell (Members too) for 6 months from the day the person was put in it; a home cell has no such limit.
     canMarkAttendance: (p) => full || (inOwnCell(p) && inCellWindow(p.virtual_cell_assigned_at, today)) || (!!p.home_cell_id && homeIds.has(p.home_cell_id)),
     canPlace: (p) => full || (p.stage === "member" && inOwnCell(p)),
-    canSetHomeCell: (p) => full || (isMemberStage(p.stage as Stage) && inOwnCell(p)),
+    canSetHomeCell: (p) => full || inOwnCell(p),
     canManageOwnCellPerson: (p) => full || inOwnCell(p),
     canSeeGroup: (id) => full || ledIds.has(id),
     canActOnFollowUp: actOn,

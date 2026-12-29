@@ -10,6 +10,18 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-29: Profile Integrated section for a virtual cell leader
+- **What changed:**
+  - **Home cell:** a leader can now set it for anyone in their own virtual cell at any stage, not only Members (it was Members only). Setting it marks the person Integrated, as before. The server rule (`canSetHomeCell`) changed with the screen, so it is not only the page. Fellowship already worked at any stage.
+  - **Department, before 4 visits:** for someone in the leader's cell who is not yet a Member, the Integrated card shows a greyed-out, unclickable Department field with the note "A department can be set only after they become a member (4 visits). Until then, they can join a home cell or a fellowship."
+  - **Department, as a Member:** unchanged: the leader's Serving department form is active once the person is a Member.
+  - **Server:** a leader trying to set a Department for a non-member is refused regardless of the page: `placeInDepartment` checks `canPlace`, which already requires Member stage for a leader. That rule was not changed.
+  - **Admin, Pastor, Minister:** unchanged. Their profile still shows the Home cell form only for Members (as now), and they can set Department as before. How stage is calculated is untouched. No data changes, no SQL.
+- **Files:** `lib/scope.ts`, `app/people/[id]/page.tsx`.
+- **Tested:** typecheck, lint and production build pass; the scope rules pass 8 small checks (leader: home cell at any stage, fellowship at any stage, Department refused for a non-member and allowed for a Member, nothing for another cell's person; full access unchanged).
+- **Not tested:** no browser run (the greyed field and note on a real profile, a real home cell save as a leader, a real refused Department call).
+- **Judgement calls:** the greyed Department field sits in the Integrated card, while the working Department form for a Member stays in its own "Serving department" card (as now). It shows only for a leader on someone in their own cell, not on other profiles.
+
 ## 2026-12-29: Virtual cell Close needs a contact first
 - **What changed:** a virtual cell follow-up can only be closed after at least one contact is logged on it, the same rule as Pastoral Care. The Close button is greyed out until then, with the tooltip "Log a contact first". The server enforces it too (`closeFollowUp`), so it cannot be bypassed by calling the action directly. Admin, Pastor and Minister can still close a virtual cell follow-up at any time. The automatic close after 6 months is unchanged and needs no contact. The rule lives in one place (`closeNeedsContact` in `lib/followup-rules.ts`) used by the button and the server. The group page's Close buttons now follow the rule too. No data changes, no SQL.
 - **Files:** `lib/followup-rules.ts`, `lib/actions.ts`, `app/follow-ups/page.tsx`, `app/people/[id]/page.tsx`, `app/groups/[id]/page.tsx`.

@@ -203,7 +203,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                   <p className="mt-2 text-xs text-ink-3">A person is Integrated once they join a serving department, a home cell or a fellowship. A homogeneous group does not count, and closing a follow-up does not either.</p>
                 </div>
               )}
-              {scope.canSetHomeCell(p) && isMember && (
+              {scope.canSetHomeCell(p) && (isMember || !full) && ( // full access keeps the Member-only form it has now; a cell leader can set it at any stage
                 <form action={assignHomeCell} className="space-y-2">
                   <input type="hidden" name="person_id" value={p.id} />
                   <label className="text-xs font-medium text-ink-3">Home cell</label>
@@ -225,6 +225,15 @@ export default async function Profile({ params, searchParams }: { params: Promis
                   </select>
                   <SubmitButton className={btnGhost}>Save fellowship</SubmitButton>
                 </form>
+              )}
+              {!full && !isMember && scope.canManageOwnCellPerson(p) && (
+                <div className="space-y-2">
+                  <label htmlFor="dept_locked" className="text-xs font-medium text-ink-3">Department</label>
+                  <select id="dept_locked" disabled aria-describedby="dept_locked_note" defaultValue="" className={`${field} cursor-not-allowed bg-background text-ink-3`}>
+                    <option value="">Choose a department…</option>
+                  </select>
+                  <p id="dept_locked_note" className="text-xs text-ink-3">A department can be set only after they become a member (4 visits). Until then, they can join a home cell or a fellowship.</p>
+                </div>
               )}
               {full && integrationLog.length > 0 && (
                 <ul className="space-y-1 border-t border-line pt-3 text-xs text-ink-3">
