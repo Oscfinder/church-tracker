@@ -13,6 +13,7 @@ import type { HistoryRole, IntegrationLog } from "@/lib/types";
 import { UndoIntegratedButton } from "@/components/integration-actions";
 import { FollowUpActions } from "@/components/follow-up-actions";
 import { reopenRule } from "@/lib/reopen";
+import { closeNeedsContact } from "@/lib/followup-rules";
 import { ReopenedTag } from "@/components/reopened-tag";
 import { RoleForm } from "@/components/role-form";
 import { EditPersonModal } from "@/components/edit-person-modal";
@@ -120,7 +121,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
                       {f.unassigned
                         ? <p className="text-xs text-amber-800">{canAssign ? `Choose a ${f.touchpoint === "pastoral_care" ? "Pastoral Care member" : f.touchpoint === "cell" ? "virtual cell" : "homogeneous group"} on the right first.` : "Waiting to be assigned."}</p>
                         : (scope.canActOnFollowUp(followUpScope(f)) || f.status === "closed")
-                          ? <FollowUpActions id={f.id} status={f.status} who={p.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} reopen={reopenRule(me, f)} />
+                          ? <FollowUpActions id={f.id} status={f.status} who={p.full_name} kind={f.touchpoint} needsContactToClose={closeNeedsContact(me.role, f.touchpoint)} hasContact={f.logs.length > 0} reopen={reopenRule(me, f)} />
                           : <p className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}.</p>}
                     </div>
                   </li>

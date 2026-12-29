@@ -15,6 +15,7 @@ import { addMonths, todayISO } from "./dates";
 import { birthdayColumns, makeFullName, readBirthday, readFirstTimerDetails, tidyName, toMarital } from "./person-info";
 import type { FormState } from "./auth-types";
 import { reopenReasonError, reopenRule } from "./reopen";
+import { closeNeedsContact } from "./followup-rules";
 import type { FollowUp } from "./types";
 import type { AttendanceSubmission, ContactMethod, Group, HistoryRole, IntegrationVia, Role } from "./types";
 
@@ -307,14 +308,14 @@ async function isClosed(db: ReturnType<typeof getDb>, fu: { touchpoint: string; 
 /**
  * Close a follow-up. It never changes the person's stage or their Integrated badge, and Integrated never closes anything.
  * Pastoral Care: only by hand, by the assigned Pastoral Care person (or full access), and only after at least one contact is logged (enforced here, not only by the grey button).
- * Virtual cell: the cell's leader (or full access) can close it before its 6 months are up. Other follow-ups (older fellowship / group ones): their leader or full access.
+ * Virtual cell: the cell's leader can close it before its 6 months are up, but only after at least one contact is logged on it (also enforced here); Admin, Pastor and Minister may close it any time. The automatic close after 6 months needs no contact. Other follow-ups (older fellowship / group ones): their leader or full access.
  */
 export async function closeFollowUp(followUpId: string) {
   const auth = await authorizeFollowUp(followUpId);
   if (!auth) return;
   const db = getDb();
   if (await isClosed(db, auth.followUp)) return;
-  if (auth.followUp.touchpoint === "pastoral_care") {
+  if (closeNeedsContact(auth.user.role, auth.followUp.touchpoint)) {
     const logs = check(await db.from("contact_logs").select("id").eq("follow_up_id", followUpId).limit(1)) as unknown[];
     if (!logs.length) return; // log a contact first
   }

@@ -9,6 +9,7 @@ import { CELL_SIZE, isMemberStage, membersOfGroup } from "@/lib/compute";
 import { fmtShort } from "@/lib/dates";
 import type { FollowUpStatus, Group } from "@/lib/types";
 import { FollowUpActions } from "@/components/follow-up-actions";
+import { closeNeedsContact } from "@/lib/followup-rules";
 import { EditGroupModal } from "@/components/edit-group-modal";
 import { Card, Empty, PersonLink, StageBadge, Stat, StatusPill, td, tdSn, th } from "@/components/ui";
 import { PagedTable } from "@/components/paged-table";
@@ -19,7 +20,7 @@ const KIND_LABEL: Record<Group["kind"], string> = {
 
 export default async function GroupDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireUser();
+  const me = await requireUser();
   const scope = await getScope(); // full access, or the groups this leader leads
   const m = await loadModel();
   const g = m.groupById.get(id);
@@ -93,7 +94,7 @@ export default async function GroupDetail({ params }: { params: Promise<{ id: st
                     </td>
                     <td className={`${td} num ${f.overdue ? "font-semibold text-red-700" : "text-ink-2"}`}>{f.status === "contacted" ? <>{f.sinceContact}d since contact</> : <>{f.ageDays}d <span className="text-xs font-normal text-ink-3">({fmtShort(f.clockStart ?? f.created_at)})</span></>}</td>
                     <td className={td}><StatusPill status={f.status} /></td>
-                    <td className={td}><FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} /></td>
+                    <td className={td}><FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={closeNeedsContact(me.role, f.touchpoint)} hasContact={f.logs.length > 0} /></td>
                   </tr>
                 ))} />
           </div>

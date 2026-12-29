@@ -10,6 +10,13 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2026-12-29: Virtual cell Close needs a contact first
+- **What changed:** a virtual cell follow-up can only be closed after at least one contact is logged on it, the same rule as Pastoral Care. The Close button is greyed out until then, with the tooltip "Log a contact first". The server enforces it too (`closeFollowUp`), so it cannot be bypassed by calling the action directly. Admin, Pastor and Minister can still close a virtual cell follow-up at any time. The automatic close after 6 months is unchanged and needs no contact. The rule lives in one place (`closeNeedsContact` in `lib/followup-rules.ts`) used by the button and the server. The group page's Close buttons now follow the rule too. No data changes, no SQL.
+- **Files:** `lib/followup-rules.ts`, `lib/actions.ts`, `app/follow-ups/page.tsx`, `app/people/[id]/page.tsx`, `app/groups/[id]/page.tsx`.
+- **Tested:** typecheck, lint and production build pass; the rule passes 6 small checks (leader needs a contact on a virtual cell follow-up; Admin, Pastor, Minister do not; Pastoral Care always does; older fellowship and group follow-ups unchanged).
+- **Not tested:** no browser run; no real close attempt (button, tooltip, or the server refusing).
+- **Judgement calls:** Pastoral Care keeps its existing rule for everyone, Admin, Pastor and Minister included (they were never able to close a Pastoral Care follow-up without a contact). I read "can still close any follow-up at any time" as applying to virtual cell follow-ups only. Say if you want them exempt from the Pastoral Care rule too. A follow-up that was closed and reopened keeps its old contacts, so it can be closed again straight away.
+
 ## 2026-12-28: Sign-in pages never show the sidebar, and redirect signed-in people
 - **What happened:** with a signed-in session, /login could show the sign-in form next to the sidebar and the signed-in person's name (for example after the browser Back button, when the page part comes from the browser's cache but the sidebar is drawn fresh).
 - **What changed:**

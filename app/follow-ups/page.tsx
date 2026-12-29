@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireFollowUpAccess } from "@/lib/auth";
 import { loadModel } from "@/lib/db";
 import { followUpScope, type FollowUpView, type Model } from "@/lib/compute";
-import { daysSinceContact } from "@/lib/followup-rules";
+import { closeNeedsContact, daysSinceContact } from "@/lib/followup-rules";
 import { fmtShort } from "@/lib/dates";
 import type { ContactMethod, FollowUpStatus } from "@/lib/types";
 import { FollowUpActions } from "@/components/follow-up-actions";
@@ -179,7 +179,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                     {!f ? null : f.unassigned
                       ? (scope.canAssign ? <Link href={`/people/${r.person.id}`} className={`${btnGhost} !px-3 !py-1 text-xs`}>Assign</Link> : <span className="text-xs text-ink-3">Waiting to be assigned</span>)
                       : (scope.canActOnFollowUp(followUpScope(f)) || f.status === "closed")
-                        ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} reopen={reopenRule(user, f)} />
+                        ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={closeNeedsContact(user.role, f.touchpoint)} hasContact={f.logs.length > 0} reopen={reopenRule(user, f)} />
                         : <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
                   </td>
                 </tr>
@@ -240,7 +240,7 @@ function FollowUpCell({ f, kind, want, tab, m, scope, user }: { f: FollowUpView 
               : <>Not contacted yet · waiting {f.ageDays}d</>}
           </div>
           {(scope.canActOnFollowUp(followUpScope(f)) || f.status === "closed")
-            ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={f.touchpoint === "pastoral_care"} hasContact={f.logs.length > 0} reopen={reopenRule(user, f)} />
+            ? <FollowUpActions id={f.id} status={f.status} who={f.person.full_name} kind={f.touchpoint} needsContactToClose={closeNeedsContact(user.role, f.touchpoint)} hasContact={f.logs.length > 0} reopen={reopenRule(user, f)} />
             : <span className="text-xs text-ink-3">Assigned to {f.responsible ?? "someone else"}</span>}
         </>
       )}

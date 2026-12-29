@@ -47,3 +47,13 @@ export function daysSinceContact(f: Pick<FollowUpView, "logs">, today: string): 
   const last = f.logs[0]; // newest first
   return last ? Math.max(0, diffDays(today, last.created_at.slice(0, 10))) : null;
 }
+
+/**
+ * Closing needs at least one logged contact on that follow-up: always for Pastoral Care, and for a virtual cell follow-up unless the person closing is
+ * Admin, Pastor or Minister (they may close any follow-up at any time). The 6-month automatic close never needs a contact.
+ * Used by the Close button (greyed out, "Log a contact first") and by the server action, so both say the same thing.
+ */
+export function closeNeedsContact(role: string, touchpoint: string): boolean {
+  if (touchpoint === "pastoral_care") return true;
+  return touchpoint === "cell" && !(role === "admin" || role === "pastor" || role === "minister");
+}
