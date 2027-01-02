@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getScope, requireUser, ROLE_LABEL } from "@/lib/auth";
+import { getPastoralMembership, getScope, requireUser, ROLE_LABEL } from "@/lib/auth";
 import { loadModel } from "@/lib/db";
 import { membersOfGroup, type PersonView } from "@/lib/compute";
 import type { Group } from "@/lib/types";
@@ -63,10 +63,13 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
   }
 
   const m = await loadModel();
+  // Someone who serves in the Pastoral Care department has the Pastoral Care view even before anyone is assigned to them.
+  const pm = await getPastoralMembership();
+  const pastoralMe = scope.pastoral ?? (pm.inDept ? ({ kind: "member", personId: user.personId } as const) : null);
 
   // ------------------------------------------------------------------------------------------------ Pastoral Care member or Coordinator
-  if (scope.pastoral) {
-    const me = scope.pastoral.personId;
+  if (pastoralMe && (scope.full || scope.groups.length === 0)) {
+    const me = pastoralMe.personId;
     const mine = m.people.filter((p) => p.pastoral_care_id === me).sort((a, b) => b.first_visit_date.localeCompare(a.first_visit_date));
     const fuOf = (p: PersonView) => (m.followUpsByPerson.get(p.id) ?? []).find((x) => x.touchpoint === "pastoral_care");
     const notContacted = mine.filter((p) => fuOf(p)?.status === "pending");
@@ -86,7 +89,7 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
       ready: "A contact is logged. Close the follow-up yourself when you are done (it never closes by itself).",
     }[tab]!;
     const list = tab === "notcontacted" ? notContacted : tab === "overdue" ? overdue : tab === "ready" ? ready : mine;
-    const empty = { all: `No one is assigned to you yet.${scope.pastoral.kind === "coordinator" ? " You can assign people from Unassigned." : ""}`, notcontacted: "Everyone assigned to you has had a first contact.", overdue: "Nothing is overdue.", ready: "No follow-up is waiting to be closed." }[tab]!;
+    const empty = { all: `No one is assigned to you yet.${pastoralMe.kind === "coordinator" ? " You can assign people from Unassigned." : ""}`, notcontacted: "Everyone assigned to you has had a first contact.", overdue: "Nothing is overdue.", ready: "No follow-up is waiting to be closed." }[tab]!;
     return (
       <>
         <PageHeader title="My people" subtitle={`Welcome, ${user.name} (${ROLE_LABEL[user.role]}).`} />
@@ -148,6 +151,29 @@ export default async function MyPeople({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="My people" subtitle={`Welcome, ${user.name} (${ROLE_LABEL[user.role]}).`} />
+      {/* A leader who has also been given people for Pastoral Care: those people, and where to log contacts, come first. */}
+      {pastoralMe && (() => {
+        const me = pastoralMe.personId;
+        const assigned = m.people.filter((p) => p.pastoral_care_id === me).sort((a, b) => b.first_visit_date.localeCompare(a.first_visit_date));
+        const fuOf = (p: PersonView) => (m.followUpsByPerson.get(p.id) ?? []).find((x) => x.touchpoint === "pastoral_care");
+        return (
+          <section className="mb-6">
+            <h2 className="mb-1 text-sm font-semibold text-ink">Assigned to you for Pastoral Care ({assigned.length})</h2>
+            <p className="mb-2 text-xs text-ink-3">Log contacts and close these follow-ups from Follow-ups. Close is available once a contact is logged.</p>
+            <PeopleTable people={assigned} empty="No one is assigned to you for Pastoral Care."
+              extraHead={["Virtual cell", "Pastoral Care follow-up", "Integrated", "Actions"]}
+              extraCells={(p) => {
+                const f = fuOf(p);
+                return [
+                  p.cell?.name ?? "–",
+                  f ? <StatusPill key="s" status={f.status} overdue={f.overdue} /> : "–",
+                  p.closedNotIntegrated ? <ClosedNotIntegratedBadge key="c" /> : <IntegratedBadge key="i" integrated={p.integrated} />,
+                  <Link key="a" href="/follow-ups" className="text-xs font-medium text-brand hover:underline">Log contact or close &rarr;</Link>,
+                ];
+              }} />
+          </section>
+        );
+      })()}
       <MyPeopleTabs tabs={tabs} tab={tab} cell={cell} cells={ledCells.map((c) => ({ id: c.id, name: c.name }))} help={help} />
 
       {tab === "all" && (

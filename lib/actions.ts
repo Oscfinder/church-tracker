@@ -16,6 +16,7 @@ import { birthdayColumns, makeFullName, readBirthday, readFirstTimerDetails, tid
 import type { FormState } from "./auth-types";
 import { reopenReasonError, reopenRule } from "./reopen";
 import { closeNeedsContact } from "./followup-rules";
+import { isPastoralDepartment } from "./pastoral";
 import type { FollowUp } from "./types";
 import type { AttendanceSubmission, ContactMethod, Group, HistoryRole, IntegrationVia, Role } from "./types";
 
@@ -48,10 +49,18 @@ async function integrate(db: Db, personId: string, user: AuthUser, via: Integrat
   check(await db.from("integration_log").insert({ person_id: personId, action: "integrated", via, into_name: into, by_user: user.id, by_name: user.name, at }));
 }
 
-/** Is this person a Pastoral Care member or a Coordinator with an active login? Only they can be responsible for a newcomer's Pastoral Care. */
+/**
+ * Can this person be responsible for a newcomer's Pastoral Care? They need an active login and either a Pastoral Care member / Coordinator role, or to serve in the
+ * department named "Pastoral Care" (whatever their login role). Admin logins cannot.
+ */
 async function isPastoralPerson(db: Db, personId: string): Promise<boolean> {
   const rows = check(await db.from("app_users").select("*").eq("person_id", personId).eq("active", true)) as { role: string }[];
-  return rows.some((r) => r.role === "pastoral_team" || r.role === "pastoral_coordinator");
+  if (rows.some((r) => r.role === "pastoral_team" || r.role === "pastoral_coordinator")) return true;
+  if (!rows.some((r) => r.role !== "admin")) return false;
+  const p = check(await db.from("people").select("*").eq("id", personId).maybeSingle()) as { department_id: string | null } | null;
+  if (!p?.department_id) return false;
+  const d = check(await db.from("departments").select("*").eq("id", p.department_id).maybeSingle()) as { name: string } | null;
+  return isPastoralDepartment(d?.name);
 }
 
 /** What the registration form shows when the phone number or email is already on record. */
@@ -562,7 +571,7 @@ export async function assignMany(_prev: FormState, fd: FormData): Promise<FormSt
   const cellId = str(fd, "cell_id") || null;
   if (!ids.length) return { error: "Tick at least one person." };
   if (!pcId && !cellId) return { error: "Choose a Pastoral Care member, a virtual cell, or both." };
-  if (pcId && !(await isPastoralPerson(db, pcId))) return { error: "That person is not a Pastoral Care member or Coordinator." };
+  if (pcId && !(await isPastoralPerson(db, pcId))) return { error: "That person cannot be given Pastoral Care people (they need a login and a Pastoral Care role, or to serve in the Pastoral Care department)." };
   let pcDone = 0, cellDone = 0, cellFull = 0;
   const pcItems: PastoralAssignment[] = [], cellItems: CellAssignment[] = [];
   for (const id of ids) {

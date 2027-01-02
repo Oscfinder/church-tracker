@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isPastoralDepartment } from "./pastoral";
 import type { AppRole, AppUser, Group } from "./types";
 import { isDemoMode } from "./env";
 import { DEMO_COOKIE, verifyDemoSession } from "./demo-session";
@@ -106,13 +107,39 @@ export async function requireAssigner(): Promise<AuthUser> {
  * The current user's scope. Full access = no limits; a Pastoral Care login = the people assigned to them (the Coordinator also sees every
  * newcomer and every Pastoral Care follow-up); a leader = the groups where groups.leader_id is their person id.
  */
+/**
+ * Whether this login works Pastoral Care besides its own role: `assigned` = someone has been assigned to them (this is what gives them the Pastoral Care follow-ups),
+ * `inDept` = they serve in the department named "Pastoral Care" (this shows the My people menu even before anyone is assigned). Admin logins are never either.
+ */
+export const getPastoralMembership = cache(async (): Promise<{ assigned: boolean; inDept: boolean }> => {
+  const user = await getCurrentUser();
+  const none = { assigned: false, inDept: false };
+  if (!user || user.role === "admin" || isPastoralRole(user.role)) return none; // the Pastoral Care roles already have all of it
+  try {
+    const db = getDb();
+    const assigned = !!(await db.from("people").select("id").eq("pastoral_care_id", user.personId).limit(1)).data?.length;
+    const me = (await db.from("people").select("*").eq("id", user.personId).maybeSingle()).data as { department_id: string | null } | null;
+    let inDept = false;
+    if (me?.department_id) {
+      const d = (await db.from("departments").select("*").eq("id", me.department_id).maybeSingle()).data as { name: string } | null;
+      inDept = isPastoralDepartment(d?.name);
+    }
+    return { assigned, inDept };
+  } catch {
+    return none;
+  }
+});
+
 export const getScope = cache(async (): Promise<Scope> => {
   const user = await getCurrentUser();
   if (!user) return buildScope([], false); // not signed in: nothing
-  if (isFullAccess(user.role)) return buildScope([], true);
+  // Anyone who has been given people to look after (a Minister or a leader who serves in the Pastoral Care department, say) also works those Pastoral Care follow-ups,
+  // like a Pastoral Care member. Their login role and everything else they can see stay as they are. Admin logins are not part of the congregation.
+  const asMember = (await getPastoralMembership()).assigned ? ({ kind: "member", personId: user.personId } as const) : null;
+  if (isFullAccess(user.role)) return buildScope([], true, asMember);
   if (isPastoralRole(user.role)) return buildScope([], false, { kind: user.role === "pastoral_coordinator" ? "coordinator" : "member", personId: user.personId });
   const groups = ((await getDb().from("groups").select("*").eq("leader_id", user.personId)).data ?? []) as Group[];
-  return buildScope(groups, false);
+  return buildScope(groups, false, asMember);
 });
 
 /** Check-in page: full access, or a leader of a virtual cell or home cell. Anyone else goes to /my-people. */

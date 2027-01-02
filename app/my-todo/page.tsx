@@ -110,7 +110,8 @@ export default async function MyTodo() {
         </Section>,
       );
     }
-  } else {
+  }
+  if (!scope.pastoral || scope.groups.length > 0) {
     // A leader: virtual cell, homogeneous group or fellowship (home cells are switched off for now).
     const cellIds = new Set(scope.groups.filter((g) => g.kind === "cell").map((g) => g.id));
     const mineFu = m.followUps.filter((f) => scope.canActOnFollowUp(followUpScope(f)) && f.touchpoint !== "pastoral_care");

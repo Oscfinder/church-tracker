@@ -3,6 +3,10 @@ import type { PastoralPerson } from "./users";
 // The "Pastoral Care member" dropdowns: every Pastoral Care member and Coordinator, with how many people each one has assigned,
 // so the work is shared fairly. Pure, so the profile, the Unassigned screen and Oversight use the same wording.
 
+/** The department that decides who can be given first timers to look after. Found by its name (spelling case and spaces around it are ignored). */
+export const PASTORAL_DEPARTMENT_NAME = "Pastoral Care";
+export const isPastoralDepartment = (name: string | null | undefined) => (name ?? "").trim().toLowerCase() === PASTORAL_DEPARTMENT_NAME.toLowerCase();
+
 export type PastoralOption = { id: string; name: string; isCoordinator: boolean; assigned: number; label: string };
 
 /** `people` only needs pastoral_care_id. */

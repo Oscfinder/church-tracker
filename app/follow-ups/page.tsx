@@ -114,7 +114,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
   const ownGroups = scope.full ? [] : scope.groups.filter((g) => g.kind !== "home_cell");
   const groupObj = group && scope.canSeeGroup(group) ? m.groupById.get(group) : null;
 
-  const flat = !scope.full; // Pastoral Care members, the Coordinator and leaders get one flat table; full access keeps the Person | Pastoral Care | Virtual cell layout
+  const flat = !scope.full && !(showPC && showCell); // Pastoral Care members, the Coordinator and leaders get one flat table (a leader who also has Pastoral Care people gets the two-column layout); full access keeps the Person | Pastoral Care | Virtual cell layout
   const pcMode = flat && showPC && !showCell;
   const cell = (f: FollowUpView | null, kind: "pc" | "cell") => <FollowUpCell f={f} kind={kind} want={want} tab={tab} m={m} scope={scope} user={user} />;
   const label = "mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-3 md:hidden";

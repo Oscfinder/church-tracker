@@ -3,6 +3,7 @@ import type { AppRole, AppUser } from "./types";
 import { isDemoMode } from "./env";
 import { demoCreds } from "./demo-auth";
 import { getAdminDb } from "./supabase-server";
+import { isPastoralDepartment } from "./pastoral";
 
 /** The auth user id for a login email (real mode). Null if there is none. */
 export async function findAuthUserIdByEmail(email: string): Promise<string | null> {
@@ -47,18 +48,29 @@ export async function listLogins(): Promise<LoginRow[]> {
   })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** A person who can be responsible for a newcomer's Pastoral Care: they have an active Pastoral Care member or Coordinator login. */
-export type PastoralPerson = { personId: string; name: string; role: "pastoral_team" | "pastoral_coordinator" };
+/**
+ * A person who can be responsible for a newcomer's Pastoral Care: they have an active login AND either a Pastoral Care member / Coordinator role, or they serve
+ * in the department named "Pastoral Care" (whatever their login role: Minister, leader and so on). Admin logins are never listed.
+ */
+export type PastoralPerson = { personId: string; name: string; role: AppRole; viaDepartment: boolean };
 
-/** The Pastoral Care members and Coordinators with an active login, by name. For the "Pastoral Care member" dropdowns. Empty if it cannot be read. */
+/** The people who can be given first timers, by name, for the "Pastoral Care member" dropdowns. Empty if it cannot be read. */
 export async function loadPastoralTeam(): Promise<PastoralPerson[]> {
   try {
     const db = getAdminDb();
-    const rows = ((await db.from("app_users").select("*").eq("active", true).in("role", ["pastoral_team", "pastoral_coordinator"])).data ?? []) as AppUser[];
-    if (!rows.length) return [];
-    const people = ((await db.from("people").select("*").in("id", rows.map((r) => r.person_id))).data ?? []) as { id: string; full_name: string }[];
-    const name = new Map(people.map((p) => [p.id, p.full_name]));
-    return rows.map((r) => ({ personId: r.person_id, name: name.get(r.person_id) ?? "Unknown", role: r.role as PastoralPerson["role"] }))
+    const logins = ((await db.from("app_users").select("*").eq("active", true).neq("role", "admin")).data ?? []) as AppUser[];
+    if (!logins.length) return [];
+    const depts = ((await db.from("departments").select("*")).data ?? []) as { id: string; name: string }[];
+    const pcIds = new Set(depts.filter((d) => isPastoralDepartment(d.name)).map((d) => d.id));
+    const people = ((await db.from("people").select("*").in("id", logins.map((r) => r.person_id))).data ?? []) as { id: string; full_name: string; department_id: string | null }[];
+    const byId = new Map(people.map((p) => [p.id, p]));
+    return logins
+      .map((r) => {
+        const inDept = !!byId.get(r.person_id)?.department_id && pcIds.has(byId.get(r.person_id)!.department_id!);
+        const byRole = r.role === "pastoral_team" || r.role === "pastoral_coordinator";
+        return byRole || inDept ? { personId: r.person_id, name: byId.get(r.person_id)?.full_name ?? "Unknown", role: r.role as AppRole, viaDepartment: inDept && !byRole } : null;
+      })
+      .filter((x): x is PastoralPerson => !!x)
       .sort((a, b) => a.name.localeCompare(b.name));
   } catch {
     return [];

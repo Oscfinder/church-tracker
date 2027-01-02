@@ -9,6 +9,7 @@ export type NavUser = {
   name: string; roleLabel: string; kind: NavKind; canCheckIn: boolean; canFollowUp: boolean;
   locked: boolean; // still on a temporary password: no pages until a new one is chosen
   overdue: number; // overdue items for this user (follow-ups and missed-service), for the badge on Follow-ups
+  hasAssigned?: boolean; // a full-access login (Minister, say) who has been given people for Pastoral Care: they get a My people link
   unassigned: number; // newcomers still missing a Pastoral Care person or a virtual cell (only counted for people who can assign)
 };
 
@@ -37,6 +38,7 @@ export const navLinks = (u: NavUser): NavLink[] => {
       { href: "/reports", label: "Reports", icon: BarChart3 },
       { href: "/oversight", label: "Oversight", icon: Eye },
       { href: "/users", label: "Users", icon: ShieldCheck },
+      ...(u.hasAssigned ? [myPeople] : []),
     ];
   }
   if (u.kind === "coordinator") return [todo, unassigned, firstTimers, followUps, myPeople];

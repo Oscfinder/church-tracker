@@ -5,7 +5,7 @@ import "./globals.css";
 import { Nav } from "@/components/nav";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ROLE_LABEL, getCurrentUser, getScope, homeFor } from "@/lib/auth";
+import { ROLE_LABEL, getCurrentUser, getPastoralMembership, getScope, homeFor } from "@/lib/auth";
 import { isPublicPath } from "@/lib/public-paths";
 import type { NavKind } from "@/components/nav-items";
 import { loadModel } from "@/lib/db";
@@ -44,11 +44,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     }
     if (scope.canAssign) unassigned = m.unassignedPeople.length;
   }
+  // A full-access login (a Minister, say) gets a My people menu item when people are assigned to them, or always when they serve in the Pastoral Care department.
+  const pm = user && scope?.full ? await getPastoralMembership() : null;
+  const myPeopleForFull = !!pm && (pm.assigned || pm.inDept);
   const kind: NavKind = !user ? "leader" : scope?.full ? "full" : user.role === "pastoral_coordinator" ? "coordinator" : user.role === "pastoral_team" ? "member" : "leader";
   return (
     <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}>
       <body className="min-h-full md:flex">
-        {user && scope && <Nav user={{ name: user.name, roleLabel: ROLE_LABEL[user.role], kind, canCheckIn: scope.canTakeAttendance, canFollowUp: scope.canFollowUp, locked: user.mustChangePassword, overdue, unassigned }} />}
+        {user && scope && <Nav user={{ name: user.name, roleLabel: ROLE_LABEL[user.role], kind, canCheckIn: scope.canTakeAttendance, canFollowUp: scope.canFollowUp, locked: user.mustChangePassword, overdue, unassigned, hasAssigned: myPeopleForFull }} />}
         <div className="min-w-0 flex-1">
           <main className={`mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8 ${showBar ? "pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8" : ""}`}>{children}</main>
         </div>

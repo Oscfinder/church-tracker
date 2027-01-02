@@ -38,6 +38,10 @@ export default async function Profile({ params, searchParams }: { params: Promis
   // A leader sees only the follow-ups for the groups they lead; a Pastoral Care member only the Pastoral Care one of a person assigned to them.
   const fus = (m.followUpsByPerson.get(p.id) ?? []).filter((f) => scope.canSeeFollowUp(followUpScope(f)));
   const pcTeam = canAssign ? pastoralOptions(await loadPastoralTeam(), m.people) : [];
+  // Someone who was removed from the Pastoral Care department keeps the people already assigned to them, so they must still show as the current choice here.
+  if (canAssign && p.pastoralCare && !pcTeam.some((o) => o.id === p.pastoral_care_id)) {
+    pcTeam.push({ id: p.pastoralCare.id, name: p.pastoralCare.name, isCoordinator: false, assigned: m.people.filter((x) => x.pastoral_care_id === p.pastoralCare!.id).length, label: `${p.pastoralCare.name} · ${m.people.filter((x) => x.pastoral_care_id === p.pastoralCare!.id).length} assigned (no longer in the Pastoral Care department)` });
+  }
   const integrationLog = full ? (((await getDb().from("integration_log").select("*").eq("person_id", p.id)).data ?? []) as IntegrationLog[]).sort((a, b) => b.at.localeCompare(a.at)) : [];
   const VIA_TEXT = { department: "a serving department", home_cell: "a home cell", fellowship: "a fellowship" } as const;
   const showPastoralCare = canAssign && (p.role === "attendee" || !!p.pastoral_care_id || fus.some((f) => f.touchpoint === "pastoral_care"));
@@ -87,6 +91,23 @@ export default async function Profile({ params, searchParams }: { params: Promis
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {/* A full-access login (a Minister, say) who has been given this person for Pastoral Care: their own follow-up, on top of the general view below. */}
+          {full && scope.pastoral && p.pastoral_care_id === scope.pastoral.personId && (() => {
+            const mineFu = fus.find((f) => f.touchpoint === "pastoral_care");
+            return (
+              <Card title="Your follow-up">
+                {!mineFu ? <p className="text-sm text-ink-3">No Pastoral Care follow-up for this person.</p> : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-sm font-semibold">Pastoral Care <span className="text-xs font-normal text-ink-3">· assigned to you</span></div>
+                      <span className="flex flex-wrap items-center gap-1.5"><ReopenedTag reopens={mineFu.reopens} /><StatusPill status={mineFu.status} /></span>
+                    </div>
+                    <FollowUpActions id={mineFu.id} status={mineFu.status} who={p.full_name} kind="pastoral_care" needsContactToClose hasContact={mineFu.logs.length > 0} reopen={reopenRule(me, mineFu)} />
+                  </div>
+                )}
+              </Card>
+            );
+          })()}
           <Card title={!full ? "Your follow-up" : "Follow-ups"}>
             {fus.length === 0 ? <p className="text-sm text-ink-3">{full ? "No follow-ups for this person." : "No follow-up for you to work on."}</p> : (
               <ul className="space-y-4">
