@@ -15,13 +15,13 @@ import { Card, ClosedNotIntegratedBadge, Empty, IntegratedBadge, PageHeader, Per
 import { PagedTable } from "@/components/paged-table";
 import { BulkBar, RowCheck, SelectionProvider } from "@/components/bulk-select";
 
-export default async function People({ searchParams }: { searchParams: Promise<{ system?: string; q?: string; stage?: string; added?: string; nohome?: string; notice?: string; branch?: string; age?: string; heard?: string; integrated?: string }> }) {
-  const { system = "", q = "", stage = "", added: addedId, nohome = "", notice, branch = "", age = "", heard = "", integrated = "" } = await searchParams;
+export default async function People({ searchParams }: { searchParams: Promise<{ q?: string; stage?: string; added?: string; nohome?: string; notice?: string; branch?: string; age?: string; heard?: string; integrated?: string }> }) {
+  const { q = "", stage = "", added: addedId, nohome = "", notice, branch = "", age = "", heard = "", integrated = "" } = await searchParams;
   const me = await requireFullAccess(); // login + role check on the server (the proxy is only a first gate)
   const isAdmin = me.role === "admin"; // only the Admin sees the delete buttons (the server checks again)
   const m = await loadModel();
-  // The congregation by default. Leaders and other people with a login are managed on the Users screen; this filter brings them into the list.
-  const pool = system ? m.people : m.congregation;
+  // Everyone on record, including leaders and other people with a login (as on Check-in). Admin logins are never part of the list.
+  const pool = m.people;
   const added = addedId ? m.personById.get(addedId) : null;
   const serviceOptions = [...m.services].reverse().slice(0, 6).map((s) => ({ id: s.id, label: `${fmtLong(s.service_date)}${s.type !== "Sunday Service" ? ` \u00b7 ${s.type}` : ""}` }));
   const rows = filterPeople(pool, { q, stage, nohome: !!nohome, branch, age, heard, integrated });
@@ -37,14 +37,13 @@ export default async function People({ searchParams }: { searchParams: Promise<{
     if (age) p.set("age", age);
     if (heard) p.set("heard", heard);
     if (integrated) p.set("integrated", integrated);
-    if (system) p.set("system", "1");
     const t = p.toString();
     return t ? `&${t}` : "";
   })();
 
   return (
     <>
-      <PageHeader title="People" subtitle={`${pool.length} on record${system ? "" : ` (leaders and other logins are on the Users screen; tick "Include leaders and system users" to see them)`}`}>
+      <PageHeader title="People" subtitle={`${pool.length} on record`}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex items-center gap-2 text-sm text-ink-3">Export <ExportLinks table="people" qs={exportQs} /></span>
           <AddMemberModal departments={m.departments} groups={m.homogeneous} homeCells={m.homeCells} fellowships={m.fellowships} />
@@ -87,9 +86,8 @@ export default async function People({ searchParams }: { searchParams: Promise<{
           <option value="closed">Closed, not integrated</option>
         </select>
         <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="nohome" value="1" defaultChecked={!!nohome} /> No home cell</label>
-        <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="system" value="1" defaultChecked={!!system} /> Include leaders and system users</label>
         <button className={btnGhost}>Filter</button>
-        {(q || stage || nohome || branch || age || heard || integrated || system) && <Link href="/people" className={btnGhost}>Clear</Link>}
+        {(q || stage || nohome || branch || age || heard || integrated) && <Link href="/people" className={btnGhost}>Clear</Link>}
       </form>
       <SelectionProvider>
       {isAdmin && rows.length > 0 && <BulkBar allIds={rows.map((r) => r.id)} />}

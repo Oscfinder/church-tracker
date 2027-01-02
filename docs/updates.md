@@ -10,6 +10,12 @@ A running log of changes made to the Church Growth Tracker. Newest entries go at
 - **Notes:** ...
 -->
 
+## 2027-01-02: People page shows leaders and other logins
+- **What changed:** the People page now lists everyone on record, including leaders and other people with a login (they already showed on Check-in). They carry the small "Login" tag next to their name. The "Include leaders and system users" tick box is gone, and the People export includes them too, so the export matches the page. Admin logins are still never listed anywhere, as before. The People count under the title is now the full count. Nothing else changed (counts on the Dashboard and Reports still treat logins as separate). No data changes.
+- **Files:** `app/people/page.tsx`, `app/reports/export/route.ts`.
+- **Tested:** typecheck, lint and production build pass. Earlier read-only check of the live data: 46 people rows, 1 admin (hidden), 16 other logins, so the list should now show 45.
+- **Not tested:** no browser run.
+
 ## 2026-12-29: Profile Integrated section for a virtual cell leader
 - **What changed:**
   - **Home cell:** a leader can now set it for anyone in their own virtual cell at any stage, not only Members (it was Members only). Setting it marks the person Integrated, as before. The server rule (`canSetHomeCell`) changed with the screen, so it is not only the page. Fellowship already worked at any stage.

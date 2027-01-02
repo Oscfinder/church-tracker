@@ -133,7 +133,7 @@ export async function GET(req: NextRequest) {
     const age = q.get("age") ?? "";
     const heard = q.get("heard") ?? "";
     const integrated = q.get("integrated") ?? "";
-    const list = filterPeople(q.get("system") ? m.people : m.congregation, { q: search, stage, nohome: noHome, branch, age, heard, integrated });
+    const list = filterPeople(m.people, { q: search, stage, nohome: noHome, branch, age, heard, integrated });
     const describe = [stage && `stage: ${stage.replace("_", " ")}`, search && `search: "${search}"`, noHome && "members without a home cell",
       branch && `branch: ${branch}`, age && `age group: ${AGE_GROUP_LABEL[age as AgeGroup] ?? age}`, heard && `how heard: ${HOW_HEARD_LABEL[heard as HowHeard] ?? heard}`,
       integrated && (integrated === "yes" ? "Integrated" : integrated === "no" ? "not integrated" : "closed, not integrated")].filter(Boolean).join(", ");
